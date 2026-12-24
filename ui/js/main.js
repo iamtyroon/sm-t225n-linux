@@ -137,7 +137,7 @@ const shell = {
   toggleFull: () => toggleFull(),
    notify, sfx, vibrate, weather, timer,
   lock: () => showLock(),
-  reboot() { sessionStorage.removeItem("omatablet.booted"); location.reload(); },
+  reboot() { location.reload(); },
   reset() {
     confirmSheet("Reset to stock?", "Theme, home screens and web apps go back to the defaults. Your notes, scores and PIN stay.", "reset", () => {
       config = validateConfig(DEFAULT_CONFIG).config;
@@ -339,7 +339,7 @@ function renderDock() {
 
 // ---------------- workspaces & windows ----------------
 const deskRect = () => ({ w: desk.clientWidth, h: desk.clientHeight });
-const covered = () => !!layer.children.length || state.locked || state.saver || !!$("#boot") || quick.torch;
+const covered = () => !!layer.children.length || state.locked || state.saver || quick.torch;
 function winVisible(w) {
   return state.cur >= 0 && state.spaces[state.cur]?.wins.includes(w) && !covered() && !document.hidden;
 }
@@ -679,7 +679,7 @@ function openSwitcher() {
   const draw = () => {
     if (!state.spaces.length) { strip.replaceChildren(h("div", { class: "muted center sw-empty", text: "Nothing is open." })); return; }
     // Sideways the cards are bigger (wider windows), but never taller than the screen leaves room for
-    const cardW = Math.max(120, Math.round(Math.min(isLand() ? 400 : 340, innerWidth * (isLand() ? 0.44 : 0.62), ((innerHeight - 140) * W) / Math.max(H, 1)))), scale = cardW / W;
+    const cardW = Math.max(120, Math.round(Math.min(isLand() ? 400 : 340, phone.clientWidth * (isLand() ? 0.44 : 0.62), ((phone.clientHeight - 300) * W) / Math.max(H, 1)))), scale = cardW / W;
     strip.replaceChildren(...state.spaces.map((s, i) => {
       const rects = dwindle(s.wins.length, { x: g, y: g, w: W - 2 * g, h: H - 2 * g }, Math.max(g, 4));
       const stage = h("div", { class: "sw-stage", style: { width: W + "px", height: H + "px", transform: `scale(${scale})` } }, s.wins.map((w, k) => snapshot(w, rects[k])));
@@ -837,26 +837,20 @@ function stopSaver() {
   el.replaceChildren();
 }
 
-// ---------------- boot ----------------
-function boot() {
-  const b = $("#boot");
-  const after = () => {
-    if (config.lockOnStart || store.get("pin", null)) showLock();
-    if (!store.get("welcomed", false)) {
-      store.set("welcomed", true);
-      
-    }
-  };
-  if (sessionStorage.getItem("omatablet.booted")) { b.remove(); after(); return; }
-  sessionStorage.setItem("omatablet.booted", "1");
-  b.append(h("div", { class: "boot-logo", html: OMARCHY_LOGO_SVG }), h("div", { class: "boot-bar" }, h("i")), h("div", { class: "boot-note", text: "tablet mockup · unofficial" }));
-  requestAnimationFrame(() => requestAnimationFrame(() => b.classList.add("go")));
-  let gone = false;
-  const finish = () => { if (gone) return; gone = true; b.classList.add("done"); setTimeout(() => { b.remove(); after(); }, 320); };
-  setTimeout(finish, 1500);
-  b.addEventListener("click", finish);
+// ---------------- the tablet frame ----------------
+// On a computer the mockup sits in a frame at the tablet's real size, scaled to fit the window. On a touch screen,
+// or with "Fill window" (or #full in the address), it uses the whole window.
+const TABLET = [1340, 800];
+const frame = { on: location.hash !== "#full" && !matchMedia("(pointer: coarse)").matches, tall: false };
+const screenSize = () => (frame.on ? (frame.tall ? { w: TABLET[1], h: TABLET[0] } : { w: TABLET[0], h: TABLET[1] }) : { w: innerWidth, h: innerHeight });
+function fitFrame() {
+  const root = document.documentElement, { w, h: hh } = screenSize();
+  root.classList.toggle("framed", frame.on);
+  if (!frame.on) return;
+  const scale = Math.min(1, (innerWidth - 44) / w, (innerHeight - 92) / hh);
+  root.style.setProperty("--dw", w + "px"); root.style.setProperty("--dh", hh + "px"); root.style.setProperty("--ds", String(Math.max(0.1, scale)));
+  $("#fr-size").textContent = `${w} \u00d7 ${hh}` + (scale < 0.995 ? `, shown at ${Math.round(scale * 100)}%` : "");
 }
-
 // ---------------- fitting the screen ----------------
 // An iPhone home-screen app starts one status bar short of the screen (an empty band at the bottom, 68 points on an
 // iPhone Air) and grows to the whole screen within a second only when the page's root is as tall as the screen
@@ -871,7 +865,8 @@ function iosVersion() {
   return v ? Number(v[1]) : os && Number(os[1]) < 18 ? Number(os[1]) : 0; // Safari 26+ freezes "OS 18_6" in the UA
 }
 function updateOrient() {
-  const w = innerWidth, h = innerHeight;
+  fitFrame();
+  const { w, h } = screenSize();
   if (!w || !h || (typing() && w === orient.w)) return;
   Object.assign(orient, { land: w > h, w, h });
   document.documentElement.classList.toggle("wide", orient.land);
@@ -911,6 +906,8 @@ function wire() {
   $("#nav-home").addEventListener("click", goHome);
   $("#nav-recent").addEventListener("click", () => (layer.querySelector(".switcher") ? closeOverlays() : openSwitcher()));
   $("#unfull").addEventListener("click", () => toggleFull(false));
+  $("#fr-turn").addEventListener("click", () => { frame.tall = !frame.tall; dispatchEvent(new Event("resize")); });
+  for (const id of ["#fr-fill", "#fr-back"]) $(id).addEventListener("click", () => { frame.on = !frame.on; dispatchEvent(new Event("resize")); });
   onSwipe($("#nav"), (d) => {
     if (d === "up") return goHome();
     const step = { left: 1, right: -1 }[d], n = state.spaces.length;
@@ -983,7 +980,7 @@ function tick() {
 fitScreen();
 wire();
 applyAll();
-boot();
+if (config.lockOnStart || store.get("pin", null)) showLock();
 setInterval(tick, 1000);
 weather.get();
 // handy for debugging and the end-to-end check (tools/e2e.mjs)

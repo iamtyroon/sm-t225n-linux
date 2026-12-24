@@ -133,7 +133,7 @@ export function activity(body, shell) {
     const nodes = document.getElementsByTagName("*").length;
     meter("dom", nodes / 6000, fmtCount(nodes), [C.green, C.yellow, C.red]);
     meter("disk", disk && disk.quota ? disk.usage / disk.quota : null, disk ? fmtBytes(disk.usage) : "…", [C.blue, C.cyan, C.green]);
-    const local = localBytes(window.localStorage);
+    const local = (() => { try { return localBytes(window.localStorage); } catch { return 0; } })();
     meter("local", local === null ? null : local / (5 * 1024 * 1024), local === null ? "-" : fmtBytes(local), [C.green, C.yellow, C.red]);
     const b = shell.batteryInfo();
     meters.bat.row.hidden = !b;

@@ -177,3 +177,12 @@ html:not(.wide) .hm-apps { display: grid; grid-template-columns: repeat(8, 1fr);
 html:not(.wide) .nv button { min-width: 62px; padding: 0 2px; font-size: 12px; } html:not(.wide) .dk { min-width: 68px; padding: 0 2px; font-size: 12px; } html:not(.wide) #nav { gap: 4px; padding: 6px; } html:not(.wide) .dk:nth-child(n+5) { display: none; } html:not(.wide) #nav-recent > span:last-child { white-space: nowrap; }
 @container win (max-width: 900px) { .mu { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; } .mu-now { justify-content: flex-start; padding: 12px 20px; } .mu-art { display: none; } .mu-albums { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); } .mu-vol { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+
+/* ---------- the tablet frame around the mockup on a computer ---------- */
+#frame-bar, #fr-back { display: none; }
+.framed body { background: #17181b; }
+.framed #phone { inset: auto; left: 50%; top: calc(50% - 22px); width: var(--dw); height: var(--dh); transform: translate(-50%, -50%) scale(var(--ds)); border-radius: 10px; box-shadow: 0 0 0 20px #050506, 0 0 0 22px #34363b; }
+.framed #frame-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 8px; height: 44px; color: #c9cbd1; font-size: 14px; }
+#frame-bar button { height: 36px; padding: 0 14px; border-radius: 6px; color: #f0f1f4; background: #2a2c31; } #frame-bar button:hover { background: #393c43; }
+#fr-size { margin-right: 10px; }
+@media (pointer: fine) { html:not(.framed) #fr-back { position: fixed; z-index: 60; left: 50%; top: 5px; transform: translateX(-50%); display: block; height: 34px; padding: 0 14px; border-radius: 6px; background: #2a2c31; color: #f0f1f4; font-size: 14px; } }
