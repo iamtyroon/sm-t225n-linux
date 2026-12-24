@@ -1,0 +1,15 @@
+# Downloads
+/upstream/
+
+# Backups hold the IMEI, calibration and keys. Never commit them.
+/backup*/
+*backup*/
+*.bin
+*.img
+*.img.*
+*.tar
+*.tar.*
+*.md5
+*.lz4
+*.xz
+*.zip
