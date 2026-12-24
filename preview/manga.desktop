@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Manga
-Comment=Suwayomi: reads manga with Mihon's extensions
-Exec=/home/tablet/.local/bin/manga
-Icon=x-office-document
-Categories=Graphics;Viewer;
-X-Purism-FormFactor=Workstation;Mobile;

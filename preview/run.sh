@@ -19,7 +19,8 @@ exec su tablet -c "
   cd ~
   export XDG_RUNTIME_DIR=$RUN WAYLAND_DISPLAY=host-wayland WLR_BACKENDS=wayland WLR_WL_OUTPUTS=1
   export LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=cairo XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland
-  export PULSE_SERVER=${PULSE_SERVER:-} LANG=C.UTF-8 MOZ_ENABLE_WAYLAND=1
+  export PULSE_SERVER=${PULSE_SERVER:-} LANG=C.UTF-8
+  export IDLE_SECONDS=${IDLE_SECONDS:-120}
   unset DISPLAY
   exec dbus-run-session -- phoc -C $RUN/phoc.ini -E '$HERE/session.sh'
 "

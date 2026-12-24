@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=T3 Code
+Comment=Your computer's coding threads, in the browser
+Exec=angelfish-webapp t3.desktop
+URL=https://app.t3.codes
+Icon=utilities-terminal
+Categories=Development;
+X-Purism-FormFactor=Workstation;Mobile;

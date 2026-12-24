@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Idle Clock
+Comment=Shows by itself after two minutes without a touch
+Exec=/home/tablet/.local/bin/idle-clock
+Icon=preferences-system-time
+Categories=Utility;
+X-Purism-FormFactor=Workstation;Mobile;
