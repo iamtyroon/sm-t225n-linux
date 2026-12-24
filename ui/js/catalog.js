@@ -3,7 +3,7 @@
 export const APP_META = [
   { id: "browser", name: "Browser", icon: "omarchy-browser", mb: 560 },
   { id: "music", name: "Music", icon: "music", mb: 100 },
-  { id: "manga", name: "Manga", icon: "manga", mb: 450 },
+  { id: "manga", name: "Manga", icon: "manga", mb: 275 },
   { id: "sketch", name: "Sketch", icon: "sketch", mb: 140 },
   { id: "t3", name: "T3", icon: "t3", mb: 150 },
   { id: "notes", name: "Notes", icon: "omawrite", mb: 40 },

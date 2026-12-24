@@ -82,20 +82,36 @@ Needs the owner's explicit go-ahead. Erases the tablet and trips Knox permanentl
 
 - [ ] Browser opens and scrolls normal sites
 - [ ] Riff plays a full Spotify track
-- [ ] Suwayomi restores a Mihon backup and opens a chapter
+- [ ] Komikku downloads a chapter and opens it offline
 - [ ] Rnote draws with a finger
 - [ ] Record memory use: idle, each app alone, and all together
 
 **Gate:** all four work, with at least 300 MB of memory available while the browser and
-Spotify run together. If Suwayomi uses too much, run it on a PC on the same network.
+Spotify run together.
 
 ## Stage 7: Finish
 
 - [ ] Custom home screen
 - [ ] Measure battery life and sleep
+- [ ] Update apps, system, interface and kernel on the running tablet without losing files
+- [ ] Start the previous kernel again after a deliberately bad one
 - [ ] Replace the cracked screen with a **Himax** panel, then retest touch
 - [ ] Follow REPLICATE.md from scratch and correct it
 - [ ] Decide whether to make this repo public
+
+## Updates after installing
+
+The image is for the first install and for recovery. Updates happen on the running tablet and keep files.
+
+| What | How |
+|---|---|
+| Apps from Flathub (Komikku, Riff) | `flatpak update` |
+| System, Firefox, Rnote, Phosh | `apk upgrade` |
+| Our interface and settings | Our own package, built on the PC |
+| Kernel | Our own package, built on the PC, written to the boot partition |
+
+Our packages must come from us, because postmarketOS does not maintain this tablet. Keep the last working
+kernel on the PC before each kernel update. None of this has been tested on the tablet.
 
 ## Main risks
 

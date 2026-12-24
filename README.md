@@ -17,7 +17,7 @@ A light Linux tablet that can do four things:
 |---|---|
 | Browse the web | Firefox or Chromium |
 | Spotify (Premium account) | Riff, from Flathub |
-| Read manga with Mihon's extensions | Suwayomi |
+| Read and download manga | Komikku (its own sources, not Mihon's) |
 | Sketch with a capacitive stylus | Rnote |
 
 Not goals: calls, texts, cameras, GPS.
