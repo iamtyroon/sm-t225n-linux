@@ -67,14 +67,14 @@ sh preview/run.sh
 
 On Windows you can double-click `preview/open-preview.cmd` instead (WSL distro named `Alpine`).
 
-For Spotify, after the first run, as the `tablet` user:
+For Spotify and manga (Komikku), after the first run, as the `tablet` user:
 
 ```sh
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user flathub dev.diegovsky.Riff
+flatpak install --user flathub dev.diegovsky.Riff info.febvre.Komikku
 ```
 
-For the Manga icon, put
+Only if you need Mihon's extensions: for the Manga icon in the app list, put
 [Suwayomi's `.jar`](https://github.com/Suwayomi/Suwayomi-Server/releases) (tested: v2.4.2373) at
 `/opt/suwayomi/Suwayomi-Server.jar`. It runs Mihon's extensions. To get your sources:
 

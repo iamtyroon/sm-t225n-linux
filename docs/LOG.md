@@ -2,6 +2,16 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-25: Komikku instead of a server
+
+- Memory on the PC: Komikku 51.8.0 with an empty library 274 MB, the whole app. Suwayomi after using one
+  source 470 MB, or 293 MB with smaller Java limits, and it still needs a browser on top.
+- Komikku has its own sources and cannot use Mihon's extensions. About 100 of its 220 are active.
+- Fetching a popular list worked for Pepper&Carrot, MangaDex, Weeb Central, MangaPill, MangaHere and TCB Scans.
+  Comix, Asura Scans, MangaFire and ToonGod could not be judged from a script. Reading and downloading
+  were not tested. It has an ARM build.
+- The preview now shows Komikku. Suwayomi stays in the app list.
+
 ## 2026-12-25: Mihon sources in Suwayomi
 
 - On the PC, Suwayomi v2.4.2373 accepted the Keiyoushi store (1,754 extensions), installed the

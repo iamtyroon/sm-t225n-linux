@@ -11,7 +11,7 @@ sed 's/^Exec=rnote/Exec=env GSK_RENDERER=gl rnote/' /usr/share/applications/com.
   >"$HOME/.local/share/applications/com.github.flxzt.rnote.desktop"
 
 gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true
-gsettings set mobi.phosh.shell favorites "['org.mozilla.firefox-esr.desktop', 'dev.diegovsky.Riff.desktop', 'manga.desktop', 'com.github.flxzt.rnote.desktop', 'org.gnome.Nautilus.desktop']"
+gsettings set mobi.phosh.shell favorites "['org.mozilla.firefox-esr.desktop', 'dev.diegovsky.Riff.desktop', 'info.febvre.Komikku.desktop', 'com.github.flxzt.rnote.desktop', 'org.gnome.Nautilus.desktop']"
 gsettings set org.gnome.desktop.session idle-delay 0
 gsettings set org.gnome.desktop.screensaver lock-enabled false
 gsettings set org.gnome.desktop.interface color-scheme prefer-dark

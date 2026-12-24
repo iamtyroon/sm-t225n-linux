@@ -4,7 +4,9 @@ URL=http://127.0.0.1:4567
 ready() { wget -q -O /dev/null "$URL"; }
 
 if ! ready; then
-  setsid java -Xmx256m \
+  # Small memory limits: about 290 MB instead of 470 after using a source. Raise -Xmx if big downloads fail.
+  setsid java -Xmx128m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k \
+    -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m \
     -Dsuwayomi.tachidesk.config.server.ip=127.0.0.1 \
     -Dsuwayomi.tachidesk.config.server.initialOpenInBrowserEnabled=false \
     -Dsuwayomi.tachidesk.config.server.systemTrayEnabled=false \
