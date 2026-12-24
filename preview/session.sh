@@ -6,6 +6,9 @@ export XDG_DATA_DIRS="$HOME/.local/share/flatpak/exports/share:/usr/local/share:
 mkdir -p "$HOME/.local/share/applications" "$HOME/.local/bin"
 cp "$HERE/manga.desktop" "$HOME/.local/share/applications/"
 install -m 755 "$HERE/manga.sh" "$HOME/.local/bin/manga"
+# Rnote's pen strokes show as pink blocks with GTK's basic (cairo) drawing, so give it OpenGL.
+sed 's/^Exec=rnote/Exec=env GSK_RENDERER=gl rnote/' /usr/share/applications/com.github.flxzt.rnote.desktop \
+  >"$HOME/.local/share/applications/com.github.flxzt.rnote.desktop"
 
 gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true
 gsettings set mobi.phosh.shell favorites "['org.mozilla.firefox-esr.desktop', 'dev.diegovsky.Riff.desktop', 'manga.desktop', 'com.github.flxzt.rnote.desktop', 'org.gnome.Nautilus.desktop']"

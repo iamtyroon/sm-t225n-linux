@@ -69,6 +69,9 @@ For the Manga icon, put
 [Suwayomi's `.jar`](https://github.com/Suwayomi/Suwayomi-Server/releases) (tested: v2.4.2373) at
 `/opt/suwayomi/Suwayomi-Server.jar`.
 
+Controls: drag up from the line at the bottom for home and open apps; tap an app's card to return
+to it; drag the card up to close it; drag down from the top bar for quick settings.
+
 On Windows, move the window with **Win + Shift + arrow**. Moving it with a script stops clicks
 from reaching it.
 
