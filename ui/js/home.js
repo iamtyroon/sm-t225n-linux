@@ -5,6 +5,7 @@ import { APP_META, MAIN_APPS } from "./catalog.js";
 import { player, albumOf, cover, clock, reading, SERIES, SITES, PAGES } from "./library.js";
 import { drawCover } from "./manga-art.js";
 import { lastSketch } from "./sketch.js";
+import { waiting, onThreads } from "./t3.js";
 
 const gb = (mb) => (mb / 1024).toFixed(1);
 
@@ -28,8 +29,10 @@ export function mountHome(root, shell) {
 
   // manga and sketch are drawn again whenever home comes back
   const mangaB = h("div", { class: "hm-read" }), sketchB = h("div", { class: "hm-sk" });
-  const small = h("div", { class: "hm-apps" }, APP_META.filter((a) => !MAIN_APPS.includes(a.id) && !["activity", "about", "mines", "bricks"].includes(a.id)).map((m) =>
-    h("button", { class: "ap", type: "button", onclick: () => shell.openApp(m.id) }, appIcon(m.icon), h("span", { text: m.name }))));
+  const need = h("span", { class: "ap-n" });
+  const drawNeed = () => { const n = waiting(); need.textContent = n ? String(n) : ""; };
+  const small = h("div", { class: "hm-apps" }, APP_META.filter((a) => !MAIN_APPS.includes(a.id) && !["activity", "about", "snake", "mines", "bricks"].includes(a.id)).map((m) =>
+    h("button", { class: "ap", type: "button", onclick: () => shell.openApp(m.id) }, appIcon(m.icon), h("span", { text: m.name }), m.id === "t3" ? need : null)));
   root.replaceChildren(h("div", { class: "hm" },
     h("div", { class: "hm-side" }, h("button", { class: "hm-clock", type: "button", "aria-label": "Open Clock", onclick: () => shell.openApp("clock") }, time, date), mem),
     h("div", { class: "hm-cards" }, web, music, card("manga", mangaB), card("sketch", sketchB)), small));
@@ -68,9 +71,10 @@ export function mountHome(root, shell) {
       const k = shell.memory().apps.map((a) => a.wid).join() + reading.last.id + reading.at(reading.last.id) + shell.config.theme + lastSketch().length;
       if (k !== key) { key = k; drawMem(); drawReading(); drawSketch(); }
     },
-    cleanup() { off(); offTheme(); },
+    cleanup() { off(); offTheme(); offT3(); },
   };
   const off = player.on(drawMusic), offTheme = shell.onTheme(() => { key = ""; api.update(); });
-  drawMusic(); api.update();
+  const offT3 = onThreads(drawNeed);
+  drawMusic(); drawNeed(); api.update();
   return api;
 }

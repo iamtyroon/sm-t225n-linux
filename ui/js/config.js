@@ -54,7 +54,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   webApps: DEFAULT_WEB_APPS,
   weather: { city: "", lat: null, lon: null, units: "auto" },
   lockOnStart: false,
-  screensaver: 0,
+  screensaver: 2,
   motd: "Welcome to your tablet. Type `help`.",
   customThemes: [],
 });

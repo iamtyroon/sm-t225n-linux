@@ -5,6 +5,7 @@ export const APP_META = [
   { id: "music", name: "Music", icon: "music", mb: 100 },
   { id: "manga", name: "Manga", icon: "manga", mb: 450 },
   { id: "sketch", name: "Sketch", icon: "sketch", mb: 140 },
+  { id: "t3", name: "T3", icon: "t3", mb: 150 },
   { id: "notes", name: "Notes", icon: "omawrite", mb: 40 },
   { id: "calculator", name: "Calculator", icon: "omacalc", mb: 45 },
   { id: "clock", name: "Clock", icon: "clock", mb: 40 },

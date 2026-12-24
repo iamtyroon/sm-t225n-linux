@@ -1,5 +1,5 @@
 // The phone shell: boot, lock, status bar, home pages, folders and widgets, workspaces and tiling windows,
-// app switcher, notification shade, the Omarchy menu, search, notifications and the screensaver.
+// app switcher, notification shade, the Omarchy menu, search, notifications and the idle clock.
 import { DEFAULT_CONFIG, validateConfig } from "./config.js";
 import { allThemes, getTheme, themeVars, themeIconRoles, resolveWallpaper, wallpaperUrl } from "./themes.js";
 import { dwindle, fuzzyScore, MAX_WINDOWS, MAX_WORKSPACES } from "./layout.js";
@@ -11,7 +11,8 @@ import { icon } from "./icons.js";
 import { mountHome } from "./home.js";
 import { store, files } from "./store.js";
 import { detectDevice } from "./device.js";
-import { OMARCHY_LOGO_SVG, LOGO_TXT } from "./omarchy-assets.js";
+import { mountIdle } from "./idle.js";
+import { OMARCHY_LOGO_SVG } from "./omarchy-assets.js";
 
 const $ = (s) => document.querySelector(s);
 const phone = $("#phone"), bar = $("#bar"), home = $("#home"), desk = $("#desk"), layer = $("#layer");
@@ -476,7 +477,7 @@ function searchItems(opts) {
     { name: "Next wallpaper", kind: "style", icon: () => ico("image"), run: () => setWallpaper("next") },
     { name: "Quick settings", kind: "system", icon: () => ico("gear"), run: openShade },
     { name: "Lock", kind: "system", icon: () => ico("lock"), run: run(showLock) },
-    { name: "Screensaver", kind: "system", icon: () => ico("spark"), run: run(screensaver) },
+    { name: "Idle clock", kind: "system", icon: () => ico("moon"), run: run(() => screensaver()) },
     { name: "Restart", kind: "system", icon: () => ico("restart"), run: shell.reboot },
   ];
 }
@@ -540,7 +541,7 @@ const MENU = () => ({
       { name: "Theme", icon: "palette", run: () => openApp("themes") },
       { name: "Next theme", icon: "palette", stay: true, run: () => { const ids = Object.keys(allThemes(config)); setTheme(ids[(ids.indexOf(config.theme) + 1) % ids.length]); toast(getTheme(config).name); } },
       { name: "Next background", icon: "image", stay: true, run: () => setWallpaper("next") },
-      { name: "Screensaver", icon: "spark", run: () => screensaver() },
+      { name: "Idle clock", icon: "moon", run: () => screensaver() },
     ] } },
     { name: "Setup", icon: "gear", sub: { title: "Setup", items: [
       { name: "Settings", icon: "gear", run: () => openApp("settings") },
@@ -550,7 +551,7 @@ const MENU = () => ({
     { name: "About", icon: "info", run: () => openApp("about") },
     { name: "System", icon: "power", sub: { title: "System", items: [
       { name: "Lock", icon: "lock", run: () => showLock() },
-      { name: "Screensaver", icon: "spark", run: () => screensaver() },
+      { name: "Idle clock", icon: "moon", run: () => screensaver() },
       { name: "Restart", icon: "restart", run: () => shell.reboot() },
       { name: "Reset to stock", icon: "trash", run: () => shell.reset() },
     ] } },
@@ -799,42 +800,23 @@ function unlock() {
   updateWidgets(true);
 }
 
-// ---------------- screensaver ----------------
-let saverRaf = 0;
-function screensaver() {
+// ---------------- idle clock ----------------
+let idle = null;
+function screensaver(opts) {
+  if (state.saver) return;
   closeOverlays();
   state.saver = true;
-  const el = $("#saver");
-  el.hidden = false;
-  const lines = LOGO_TXT.split("\n"), cols = Math.max(...lines.map((l) => l.length));
-  const pre = h("pre", { class: "saver-art" });
-  el.replaceChildren(pre, h("div", { class: "saver-hint", text: "tap to wake" }));
-  const fit = () => { pre.style.fontSize = Math.min(22, (el.clientWidth * 0.92) / (cols * 0.6), (el.clientHeight * 0.62) / (lines.length * 1.2)) + "px"; };
-  fit();
-  const target = lines.map((l) => l.padEnd(cols));
-  const glyphs = "▀▄█▌▐░▒▓■□▪▫◆◇○●";
-  const colors = ["--accent", "--blue", "--magenta", "--cyan", "--green", "--yellow", "--red"];
-  let start = performance.now(), cycle = 0;
-  const done = target.map((l) => [...l].map(() => Math.random() * 1400));
-  const loop = (t) => {
-    saverRaf = requestAnimationFrame(loop);
-    const e = t - start;
-    if (e > 9000) { start = t; cycle++; done.forEach((row) => row.forEach((_, i) => (row[i] = Math.random() * 1400))); }
-    pre.style.color = `var(${colors[cycle % colors.length]})`;
-    pre.textContent = target.map((l, y) => [...l].map((ch, x) => (ch === " " ? " " : e > done[y][x] ? ch : glyphs[(Math.random() * glyphs.length) | 0])).join("")).join("\n");
-  };
-  saverRaf = requestAnimationFrame(loop);
-  addEventListener("resize", fit);
-  el._fit = fit;
+  $("#saver").hidden = false;
+  idle = mountIdle($("#saver"), shell, opts);
 }
 function stopSaver() {
-  cancelAnimationFrame(saverRaf);
+  if (!state.saver) return;
+  idle.cleanup();
+  idle = null;
   state.saver = false;
   state.lastInput = Date.now();
-  const el = $("#saver");
-  removeEventListener("resize", el._fit);
-  el.hidden = true;
-  el.replaceChildren();
+  $("#saver").hidden = true;
+  updateWidgets(true);
 }
 
 // ---------------- the tablet frame ----------------
@@ -917,7 +899,11 @@ function wire() {
   });
   $("#lock").addEventListener("click", (e) => { if (!e.target.closest(".pin, .pin-cancel, .notif")) tryUnlock(); });
   onSwipe($("#lock"), (d) => d === "up" && tryUnlock(), { filter: (e) => !e.target.closest(".pin") });
-  $("#saver").addEventListener("pointerdown", stopSaver);
+  // a swipe changes the clock, a tap wakes the tablet (on click, so the same tap can't also press what's underneath)
+  let turned = 0;
+  onSwipe($("#saver"), (d) => { if (d === "up" || d === "down") return; turned = Date.now(); idle?.turn(d === "left" ? 1 : -1); });
+  $("#saver").addEventListener("click", () => { if (Date.now() - turned > 300) stopSaver(); });
+  $("#fr-idle").addEventListener("click", () => (state.saver ? stopSaver() : screensaver()));
   $("#torch").addEventListener("click", () => setQuick({ torch: false }));
   $("#banner").addEventListener("click", () => $("#banner").classList.remove("show"));
   // Turning the phone: lay home out again for the new shape (on the same page) and retile the windows. The apps
@@ -963,6 +949,7 @@ function wire() {
 function tick() {
   const now = new Date();
   tickClock(now);
+  idle?.update(now);
   updateWidgets(false, now);
   if (timer.end && Date.now() >= timer.end) {
     const label = timer.label;
@@ -972,7 +959,8 @@ function tick() {
     vibrate([300, 120, 300]);
     renderBarRight();
   }
-  if (config.screensaver && !state.saver && !state.locked && !document.hidden && Date.now() - state.lastInput > config.screensaver * 60000) screensaver();
+  // not while "keep awake" is on or an app fills the screen (a film, a long page)
+  if (config.screensaver && !quick.awake && !phone.classList.contains("full") && !state.saver && !state.locked && !document.hidden && Date.now() - state.lastInput > config.screensaver * 60000) screensaver();
   if (now.getSeconds() === 0) weather.get();
 }
 

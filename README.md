@@ -41,8 +41,8 @@ See [REPLICATE.md](docs/REPLICATE.md). It cannot show the tablet's real speed or
 ## Interface mockup
 
 Open `ui/tablet-ui.html` in a browser. It is a clickable design for this tablet's 1340x800 screen,
-built from [omarchy-phone](https://github.com/Expatrocious/omarchy-phone). Its music, manga and
-web content are made up, and its memory figures are estimates. To change it, edit the files in `ui/` and run
+built from [omarchy-phone](https://github.com/Expatrocious/omarchy-phone). Its music, manga,
+web and T3 content is made up, and its memory figures are estimates. To change it, edit the files in `ui/` and run
 `node build.mjs` there.
 
 ## Where to look
@@ -51,6 +51,7 @@ web content are made up, and its memory figures are estimates. To change it, edi
 - [docs/REPLICATE.md](docs/REPLICATE.md): how to do this on your own tablet
 - [docs/BACKUP.md](docs/BACKUP.md): backing up and restoring; **read before touching anything**
 - [docs/DEVICE.md](docs/DEVICE.md): what is inside this tablet
+- [docs/T3.md](docs/T3.md): controlling your computer's T3 Code threads from the tablet
 - [docs/SOURCES.md](docs/SOURCES.md): the projects this builds on, with pinned versions
 - [docs/LOG.md](docs/LOG.md): what was tried, when, and what happened
 

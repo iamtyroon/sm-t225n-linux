@@ -803,9 +803,6 @@ span.li-ic { font-size: 11px; }
 @keyframes shake { 0%, 100% { transform: none; } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
 @keyframes breathe { from { opacity: .45; } to { opacity: .95; } }
 
-#saver { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--bg); cursor: none; }
-.saver-art { margin: 0; font-family: var(--mono); line-height: 1.08; white-space: pre; transition: color 1.5s; }
-.saver-hint { position: absolute; left: 0; right: 0; bottom: calc(var(--safe-b) + 22px); text-align: center; color: var(--fg-dim); font-size: .8em; animation: breathe 3s ease-in-out infinite alternate; }
 #torch { position: absolute; inset: 0; z-index: 70; display: grid; place-items: end center; padding-bottom: calc(var(--safe-b) + 40px); background: #fff; color: #555; }
 #night { position: absolute; inset: 0; z-index: 80; pointer-events: none; background: #ff8c1a; mix-blend-mode: multiply; opacity: 0; transition: opacity .6s; }
 #night.on { opacity: .24; }

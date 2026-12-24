@@ -15,6 +15,7 @@ import { browser } from "./browser.js";
 import { music } from "./music.js";
 import { manga } from "./manga.js";
 import { sketch } from "./sketch.js";
+import { t3 } from "./t3.js";
 
 export const APP_VERSION = "3.3.1";
 const field = (attrs) => h("input", { class: "field", autocomplete: "off", ...attrs });
@@ -392,13 +393,13 @@ function settings(body, shell) {
         toggle("24-hour clock", c.clock24, (v) => shell.setConfig({ clock24: v })), h("div", { class: "row" }, btn([ico("palette"), " themes & wallpaper"], () => shell.openApp("themes"), "chip"))),
       box("search", "", select("ask", c.assistant, Object.entries(ASSISTANTS).map(([k, a]) => [k, a.name]), (v) => shell.setConfig({ assistant: v })),
         h("div", { class: "muted small", text: "Search shows your apps first. Anything else becomes a question for this assistant, opened on its own site." })),
-      box("lock & screensaver", "",
+      box("lock & idle clock", "",
         toggle("lock when the app opens", c.lockOnStart, (v) => shell.setConfig({ lockOnStart: v })),
         h("div", { class: "row wrap" }, btn(shell.hasPin() ? "change PIN" : "set a PIN", () => shell.pinSetup(draw), "chip"),
           shell.hasPin() ? btn("remove PIN", () => { shell.clearPin(); draw(); shell.toast("PIN removed"); }, "chip warn") : null),
         h("div", { class: "muted small", text: "The PIN is a privacy screen for this web app, not device security. It's stored as a salted hash on this device." }),
-        select("screensaver after", c.screensaver, [[0, "never"], [1, "1 minute"], [2, "2 minutes"], [5, "5 minutes"], [10, "10 minutes"], [30, "30 minutes"]], (v) => shell.setConfig({ screensaver: Number(v) })),
-        btn("try the screensaver", () => shell.screensaver(), "chip")),
+        select("idle clock after", c.screensaver, [[0, "never"], [1, "1 minute"], [2, "2 minutes"], [5, "5 minutes"], [10, "10 minutes"], [30, "30 minutes"]], (v) => shell.setConfig({ screensaver: Number(v) })),
+        btn("show it now", () => shell.screensaver(), "chip")),
       box("weather", "", h("div", { class: "row wrap" }, h("span", { text: c.weather.city || "no place yet" }), h("span", { class: "grow" }), btn("change", () => shell.openApp("weather"), "chip")),
         select("units", c.weather.units, [["auto", "automatic"], ["c", "°C"], ["f", "°F"]], (v) => { shell.setConfig({ weather: { ...shell.config.weather, units: v } }); shell.weather.get(true); })),
       box("backup", "", h("div", { class: "row wrap" }, btn([ico("download"), " export"], () => {
@@ -460,4 +461,4 @@ function about(body, shell) {
 }
 
 export const MOUNTS = { terminal, notes, calculator, clock, weather, snake, mines, bricks, themes, settings, about, activity,
-  browser, music, manga, sketch };
+  browser, music, manga, sketch, t3 };

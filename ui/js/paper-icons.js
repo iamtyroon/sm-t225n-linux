@@ -54,6 +54,12 @@ export const PAPER_ICONS = {
     `<g ${rot(40, 330, 220)}>` + d.piece('<rect x="306" y="92" width="48" height="190"/>', ORANGE) + `<rect x="306" y="92" width="16" height="190" fill="${RED}"/>` +
     d.piece('<rect x="306" y="66" width="48" height="34" rx="8"/>', MARK, 0) + d.piece('<path d="M306 282h48l-24 48z"/>', PAPER) + `<path d="M320 310h20l-10 20z" fill="${INK}"/></g>`),
 
+  // A dark screen with a prompt, and a speech bubble in front of it
+  t3: draw((d) => d.body('<rect x="84" y="104" width="300" height="236" rx="26"/>') +
+    d.line("M132 146l36 32-36 32", MARK, 20, 5) +
+    d.piece('<path d="M236 226h164a30 30 0 0 1 30 30v98a30 30 0 0 1-30 30h-18v46l-54-46h-92a30 30 0 0 1-30-30v-98a30 30 0 0 1 30-30z"/>', MAIN) +
+    `<g fill="${PAPER}"><rect x="242" y="268" width="150" height="20" rx="10"/><rect x="242" y="314" width="96" height="20" rx="10"/></g>`),
+
   // A wall clock: a bezel in the main color, a pale face, ink ticks, a dark hour hand and a minute hand in the highlight
   clock: draw((d) => d.piece('<circle cx="256" cy="256" r="156"/>', MAIN) +
     `<circle cx="256" cy="256" r="124" fill="${PAPER}"/>` +
