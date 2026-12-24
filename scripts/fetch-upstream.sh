@@ -9,6 +9,7 @@ mkdir -p upstream
 fetch_repo() { # repo commit
   local dir="upstream/${1##*/}"
   [ -d "$dir/.git" ] || git init -q "$dir"
+  git -C "$dir" config core.autocrlf false # Windows Git would alter the patches
   git -C "$dir" fetch -q --depth 1 "https://github.com/$1" "$2"
   git -C "$dir" -c advice.detachedHead=false checkout -q "$2"
   echo "OK $1 @ ${2:0:12}"

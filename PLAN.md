@@ -29,9 +29,10 @@ The alpha's published source archive cannot be used as our base. It contains onl
 
 ## Stage 1: Build on the PC
 
-- [ ] Build the unmodified kernel with `gta7lite_defconfig`
-- [ ] Test which SM-T220 patches apply, and port the ones that do not
-- [ ] Build the Wi-Fi drivers as modules
+- [x] Build the unmodified kernel with `gta7lite_defconfig`
+- [x] Test which SM-T220 patches apply, and port the ones that do not
+- [x] Build the Wi-Fi drivers as modules
+- [x] Preview Phosh and the apps on a PC
 - [ ] Package the kernel and device for postmarketOS
 - [ ] Build an image with Phosh, Wi-Fi tools and SSH
 

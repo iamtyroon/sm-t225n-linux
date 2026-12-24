@@ -1,0 +1,2830 @@
+diff --git a/arch/arm64/boot/dts/mediatek/TabA7_Lite/ot8-tp.dtsi b/arch/arm64/boot/dts/mediatek/TabA7_Lite/ot8-tp.dtsi
+index 2afe8ebb0..64a358be3 100644
+--- a/arch/arm64/boot/dts/mediatek/TabA7_Lite/ot8-tp.dtsi
++++ b/arch/arm64/boot/dts/mediatek/TabA7_Lite/ot8-tp.dtsi
+@@ -1,3 +1,66 @@
++#include <dt-bindings/pinctrl/mt6765-pinfunc.h>
++
++&pio {
++	ctp_pins_default: pins_default {
++		pins_cmd_dat {
++		};
++	};
++	ctp_pins_eint_as_int: eint1touch@0 {
++		pins_cmd_dat {
++			pinmux = <PINMUX_GPIO10__FUNC_GPIO10>;
++			slew-rate = <0>;
++			bias-disable;
++			input-enable;
++		};
++	};
++	ctp_pins_eint_output0: eintoutput0 {
++		pins_cmd_dat {
++			pinmux = <PINMUX_GPIO10__FUNC_GPIO10>;
++			slew-rate = <1>;
++			output-low;
++		};
++	};
++	ctp_pins_eint_output1: eintoutput1 {
++		pins_cmd_dat {
++			pinmux = <PINMUX_GPIO10__FUNC_GPIO10>;
++			slew-rate = <1>;
++			output-high;
++		};
++	};
++	ctp_pins_rst_output0: rstoutput0 {
++		pins_cmd_dat {
++			pinmux = <PINMUX_GPIO172__FUNC_GPIO172>;
++			slew-rate = <1>;
++			output-low;
++		};
++	};
++	ctp_pins_rst_output1: rstoutput1 {
++		pins_cmd_dat {
++			pinmux = <PINMUX_GPIO172__FUNC_GPIO172>;
++			slew-rate = <1>;
++			output-high;
++		};
++	};
++};
++
++&touch {
++	compatible = "mediatek,touch";
++	tpd-resolution = <800 1340>;
++	use-tpd-button = <0>;
++	tpd-key-num = <0>;
++	tpd-max-touch-num = <10>;
++	tpd-filter-enable = <0>;
++	pinctrl-names = "default", "state_eint_as_int", "state_eint_output0",
++		"state_eint_output1", "state_rst_output0", "state_rst_output1";
++	pinctrl-0 = <&ctp_pins_default>;
++	pinctrl-1 = <&ctp_pins_eint_as_int>;
++	pinctrl-2 = <&ctp_pins_eint_output0>;
++	pinctrl-3 = <&ctp_pins_eint_output1>;
++	pinctrl-4 = <&ctp_pins_rst_output0>;
++	pinctrl-5 = <&ctp_pins_rst_output1>;
++	status = "okay";
++};
++
+ &spi1 {
+ 	status = "okay";
+ 	#address-cells = <1>;
+diff --git a/arch/arm64/include/asm/unistd.h b/arch/arm64/include/asm/unistd.h
+index b4910b4e8..90cf35e23 100644
+--- a/arch/arm64/include/asm/unistd.h
++++ b/arch/arm64/include/asm/unistd.h
+@@ -49,7 +49,7 @@
+ #define __ARM_NR_compat_set_tls		(__ARM_NR_COMPAT_BASE + 5)
+ #define __ARM_NR_COMPAT_END		(__ARM_NR_COMPAT_BASE + 0x800)
+ 
+-#define __NR_compat_syscalls		435
++#define __NR_compat_syscalls		440
+ #endif
+ 
+ #define __ARCH_WANT_SYS_CLONE
+diff --git a/arch/arm64/include/asm/unistd32.h b/arch/arm64/include/asm/unistd32.h
+index d27ae610c..7a5350894 100644
+--- a/arch/arm64/include/asm/unistd32.h
++++ b/arch/arm64/include/asm/unistd32.h
+@@ -823,6 +823,8 @@ __SYSCALL(__NR_rseq, sys_rseq)
+ __SYSCALL(__NR_pidfd_send_signal, sys_pidfd_send_signal)
+ #define __NR_pidfd_open 434
+ __SYSCALL(__NR_pidfd_open, sys_pidfd_open)
++#define __NR_faccessat2 439
++__SYSCALL(__NR_faccessat2, sys_faccessat2)
+ 
+ /*
+  * Please add new compat syscalls above this comment and update
+diff --git a/drivers/gpu/drm/Kconfig b/drivers/gpu/drm/Kconfig
+index a050a9aa9..c3caed082 100644
+--- a/drivers/gpu/drm/Kconfig
++++ b/drivers/gpu/drm/Kconfig
+@@ -23,6 +23,10 @@ menuconfig DRM
+ 	  details.  You should also select and configure AGP
+ 	  (/dev/agpgart) support if it is available for your platform.
+ 
++config DRM_T220_SIMPLE
++	bool "T220 simple KMS bridge"
++	depends on DRM && MTK_FB && DRM_KMS_HELPER && DRM_GEM_CMA_HELPER
++
+ config DRM_MIPI_DSI
+ 	bool
+ 	depends on DRM
+@@ -422,3 +426,11 @@ config DRM_PANEL_ORIENTATION_QUIRKS
+ config DRM_LIB_RANDOM
+ 	bool
+ 	default n
++
++config DRM_T220_SIMPLE_VMALLOC
++ bool "T220 simple DRM vmalloc buffers"
++ depends on DRM_T220_SIMPLE && MMU
++ default n
++ help
++   Back dumb buffers with vmalloc_user() pages instead of CMA. This avoids
++   dependence on the system CMA pool; buffers are copied to mtkfb on update.
+diff --git a/drivers/gpu/drm/Makefile b/drivers/gpu/drm/Makefile
+index a6771cef8..5cb373d34 100644
+--- a/drivers/gpu/drm/Makefile
++++ b/drivers/gpu/drm/Makefile
+@@ -107,3 +107,5 @@ obj-$(CONFIG_DRM_TINYDRM) += tinydrm/
+ obj-$(CONFIG_DRM_PL111) += pl111/
+ obj-$(CONFIG_DRM_TVE200) += tve200/
+ obj-$(CONFIG_DRM_XEN) += xen/
++
++obj-$(CONFIG_DRM_T220_SIMPLE) += t220/
+diff --git a/drivers/gpu/drm/t220/Makefile b/drivers/gpu/drm/t220/Makefile
+new file mode 100644
+index 000000000..478028190
+--- /dev/null
++++ b/drivers/gpu/drm/t220/Makefile
+@@ -0,0 +1 @@
++obj-$(CONFIG_DRM_T220_SIMPLE) += t220_simpledrm.o
+diff --git a/drivers/gpu/drm/t220/t220_simpledrm.c b/drivers/gpu/drm/t220/t220_simpledrm.c
+new file mode 100644
+index 000000000..b493d4f0b
+--- /dev/null
++++ b/drivers/gpu/drm/t220/t220_simpledrm.c
+@@ -0,0 +1,478 @@
++// SPDX-License-Identifier: GPL-2.0
++#include <linux/module.h>
++#include <linux/mm.h>
++#include <linux/vmalloc.h>
++#include <linux/platform_device.h>
++#include <linux/dma-mapping.h>
++#include <linux/fb.h>
++#include <linux/backlight.h>
++#include <drm/drm_drv.h>
++#include <drm/drm_vblank.h>
++#ifdef CONFIG_DRM_T220_SIMPLE_VMALLOC
++#include <drm/drm_gem.h>
++#else
++#include <drm/drm_gem_cma_helper.h>
++#endif
++#include <drm/drm_gem.h>
++#include <drm/drm_gem_framebuffer_helper.h>
++#include <drm/drm_modeset_helper.h>
++#include <drm/drm_crtc_helper.h>
++#include <drm/drm_atomic_helper.h>
++#include <drm/drm_modes.h>
++#include <drm/drm_simple_kms_helper.h>
++#include <drm/drm_prime.h>
++#include <linux/scatterlist.h>
++#include <linux/dma-buf.h>
++
++extern int mtkfb_drm_flush(void *src, u32 pitch, u32 fmt);
++extern int mtkfb_drm_map(void *va, size_t size, u32 *mva);
++extern void mtkfb_drm_unmap(void *va, u32 mva, u32 pitch);
++extern void mtkfb_drm_clean(void *va, size_t size);
++extern int mtkfb_drm_show(u32 mva, u32 offset, u32 pitch, bool wait);
++
++static bool copiar;
++module_param(copiar, bool, 0644);
++MODULE_PARM_DESC(copiar, "1 = ruta antigua con copia por CPU");
++static bool vsync = true;
++module_param(vsync, bool, 0644);
++static unsigned int cuadros, us_total, us_max, directos;
++module_param(cuadros, uint, 0644);
++module_param(us_total, uint, 0644);
++module_param(us_max, uint, 0644);
++module_param(directos, uint, 0644);
++/* leds MTK: 6 = MT65XX_LED_TYPE_LCD (ver mt6765/mtk_leds_sw.h) */
++#define T220_LED_LCD 6
++extern int mt65xx_leds_brightness_set(int type, int level);
++
++static struct backlight_device *t220_bl;
++static bool t220_on = true;
++static int t220_bl_update(struct backlight_device *bl)
++{
++ int level = bl->props.brightness;
++
++ if (!t220_on || bl->props.power != FB_BLANK_UNBLANK)
++  level = 0;
++ mt65xx_leds_brightness_set(T220_LED_LCD, level);
++ return 0;
++}
++static const struct backlight_ops t220_bl_ops = {
++ .update_status = t220_bl_update,
++};
++
++struct t220_drm {
++ struct drm_device *drm;
++ struct drm_simple_display_pipe pipe;
++};
++#define to_t220(p) container_of(p, struct t220_drm, pipe)
++static const uint32_t t220_formats[] = { DRM_FORMAT_XRGB8888 };
++
++#ifdef CONFIG_DRM_T220_SIMPLE_VMALLOC
++struct t220_gem_object {
++ struct drm_gem_object base;
++ void *vaddr;
++ u32 mva, pitch;
++};
++#define to_t220_gem(obj) container_of(obj, struct t220_gem_object, base)
++
++static void t220_gem_free_object(struct drm_gem_object *gem)
++{
++ struct t220_gem_object *obj = to_t220_gem(gem);
++ mtkfb_drm_unmap(obj->vaddr, obj->mva, obj->pitch);
++ vfree(obj->vaddr);
++ drm_gem_object_release(gem);
++ kfree(obj);
++}
++
++static void t220_gem_vm_open(struct vm_area_struct *vma)
++{ drm_gem_vm_open(vma); }
++static void t220_gem_vm_close(struct vm_area_struct *vma)
++{ drm_gem_vm_close(vma); }
++static const struct vm_operations_struct t220_gem_vm_ops = {
++ .open = t220_gem_vm_open, .close = t220_gem_vm_close,
++};
++
++static int t220_gem_mmap(struct file *filp, struct vm_area_struct *vma)
++{
++ struct drm_gem_object *gem;
++ int ret;
++
++ ret = drm_gem_mmap(filp, vma);
++ if (ret)
++  return ret;
++ gem = vma->vm_private_data;
++ /* drm_gem_mmap() marks the VMA VM_PFNMAP|VM_IO with write-combine;
++  * vm_insert_page() (used by remap_vmalloc_range) BUG()s on VM_PFNMAP. */
++ vma->vm_flags &= ~(VM_PFNMAP | VM_IO);
++ vma->vm_page_prot = vm_get_page_prot(vma->vm_flags);
++ ret = remap_vmalloc_range(vma, to_t220_gem(gem)->vaddr, 0);
++ if (ret) {
++  drm_gem_vm_close(vma);
++  return ret;
++ }
++ vma->vm_ops = &t220_gem_vm_ops;
++ vma->vm_flags |= VM_DONTEXPAND | VM_DONTDUMP;
++ return 0;
++}
++
++static int t220_dumb_create(struct drm_file *file, struct drm_device *drm,
++ struct drm_mode_create_dumb *args)
++{
++ struct t220_gem_object *obj;
++ u32 pitch;
++ size_t size;
++ int ret;
++
++ if (!args->width || !args->height || args->bpp != 32)
++  return -EINVAL;
++ if (check_mul_overflow(args->width, 4U, &pitch) ||
++     check_mul_overflow((size_t)pitch, (size_t)args->height, &size))
++  return -EINVAL;
++ size = PAGE_ALIGN(size);
++ obj = kzalloc(sizeof(*obj), GFP_KERNEL);
++ if (!obj)
++  return -ENOMEM;
++ ret = drm_gem_object_init(drm, &obj->base, size);
++ if (ret) { kfree(obj); return ret; }
++ obj->vaddr = vmalloc_user(size);
++ if (!obj->vaddr) {
++  drm_gem_object_release(&obj->base);
++  kfree(obj);
++  return -ENOMEM;
++ }
++ obj->pitch = pitch;
++ ret = mtkfb_drm_map(obj->vaddr, size, &obj->mva);
++ if (ret)
++  pr_warn_once("t220-simpledrm: sin M4U (%d), se copia por CPU\n", ret);
++ ret = drm_gem_handle_create(file, &obj->base, &args->handle);
++ drm_gem_object_put_unlocked(&obj->base);
++ if (ret)
++  return ret;
++ args->pitch = pitch;
++ args->size = size;
++ return 0;
++}
++
++/* PRIME (wlroots exige DRM_CAP_PRIME import/export incluso con una sola GPU:
++ * exporta los dumb buffers como dma-buf y los reimporta en el mismo device). */
++static struct sg_table *t220_gem_prime_get_sg_table(struct drm_gem_object *gem)
++{
++ struct t220_gem_object *obj = to_t220_gem(gem);
++ unsigned int i, n = gem->size >> PAGE_SHIFT;
++ struct page **pages;
++ struct sg_table *sgt;
++ int ret;
++
++ pages = kvmalloc_array(n, sizeof(*pages), GFP_KERNEL);
++ if (!pages)
++  return ERR_PTR(-ENOMEM);
++ for (i = 0; i < n; i++)
++  pages[i] = vmalloc_to_page((u8 *)obj->vaddr + ((size_t)i << PAGE_SHIFT));
++ sgt = kzalloc(sizeof(*sgt), GFP_KERNEL);
++ if (!sgt) { kvfree(pages); return ERR_PTR(-ENOMEM); }
++ ret = sg_alloc_table_from_pages(sgt, pages, n, 0, gem->size, GFP_KERNEL);
++ kvfree(pages);
++ if (ret) { kfree(sgt); return ERR_PTR(ret); }
++ return sgt;
++}
++
++static struct drm_gem_object *t220_gem_prime_import_sg_table(struct drm_device *dev,
++ struct dma_buf_attachment *attach, struct sg_table *sgt)
++{
++ /* Solo se soporta reimportar buffers propios (atajo de drm_gem_prime_import). */
++ return ERR_PTR(-EOPNOTSUPP);
++}
++
++static void *t220_gem_prime_vmap(struct drm_gem_object *gem)
++{
++ return to_t220_gem(gem)->vaddr;
++}
++
++static void t220_gem_prime_vunmap(struct drm_gem_object *gem, void *vaddr)
++{
++}
++
++static int t220_gem_prime_mmap(struct drm_gem_object *gem, struct vm_area_struct *vma)
++{
++ int ret;
++
++ if (vma->vm_pgoff + vma_pages(vma) > (gem->size >> PAGE_SHIFT))
++  return -EINVAL;
++ vma->vm_flags &= ~(VM_PFNMAP | VM_IO);
++ vma->vm_flags |= VM_DONTEXPAND | VM_DONTDUMP;
++ vma->vm_page_prot = vm_get_page_prot(vma->vm_flags);
++ ret = remap_vmalloc_range(vma, to_t220_gem(gem)->vaddr, vma->vm_pgoff);
++ return ret;
++}
++
++static void *t220_fb_vaddr(struct drm_framebuffer *fb)
++{
++ struct drm_gem_object *gem = drm_gem_fb_get_obj(fb, 0);
++ return gem ? to_t220_gem(gem)->vaddr : NULL;
++}
++#else
++static void *t220_fb_vaddr(struct drm_framebuffer *fb)
++{
++ struct drm_gem_cma_object *obj = to_drm_gem_cma_obj(drm_gem_fb_get_obj(fb, 0));
++ return obj ? obj->vaddr : NULL;
++}
++#endif
++
++/* Muestra fb: directo desde sus páginas si se puede; si no, copia por CPU. */
++static int t220_present(struct drm_framebuffer *fb, bool wait)
++{
++ struct drm_gem_object *gem = drm_gem_fb_get_obj(fb, 0);
++ struct t220_gem_object *obj = gem ? to_t220_gem(gem) : NULL;
++ ktime_t t0 = ktime_get();
++ unsigned int us;
++ int ret = -EINVAL;
++
++ if (!obj || !obj->vaddr)
++  return -EINVAL;
++ if (!copiar && obj->mva) {
++  size_t len = (size_t)fb->pitches[0] * fb->height;
++
++  mtkfb_drm_clean(obj->vaddr + fb->offsets[0], len);
++  us = ktime_us_delta(ktime_get(), t0);
++  ret = mtkfb_drm_show(obj->mva, fb->offsets[0], fb->pitches[0], wait && vsync);
++  if (!ret)
++   directos++;
++ }
++ if (ret) {
++  ret = mtkfb_drm_flush(obj->vaddr + fb->offsets[0], fb->pitches[0],
++    fb->format->format);
++  us = ktime_us_delta(ktime_get(), t0);
++ }
++ cuadros++;
++ us_total += us;
++ if (us > us_max)
++  us_max = us;
++ return ret;
++}
++
++static enum drm_mode_status t220_mode_valid(struct drm_crtc *crtc,
++ const struct drm_display_mode *mode)
++{
++ return mode->hdisplay == 800 && mode->vdisplay == 1340 ? MODE_OK : MODE_BAD;
++}
++static void t220_update(struct drm_simple_display_pipe *pipe,
++ struct drm_plane_state *old_state)
++{
++ struct drm_plane_state *state = pipe->plane.state;
++ if (!state || !state->fb) return;
++ t220_present(state->fb, true);
++ if (pipe->crtc.state->event) {
++  struct drm_pending_vblank_event *e = pipe->crtc.state->event;
++  pipe->crtc.state->event = NULL;
++  spin_lock_irq(&pipe->crtc.dev->event_lock);
++  drm_crtc_send_vblank_event(&pipe->crtc, e);
++  spin_unlock_irq(&pipe->crtc.dev->event_lock);
++ }
++}
++static int t220_get_modes(struct drm_connector *connector)
++{
++ struct drm_display_mode *mode = drm_mode_create(connector->dev);
++ if (!mode) return 0;
++ /* 8.7": sin esto el teclado en pantalla no se escala */
++ connector->display_info.width_mm = 113;
++ connector->display_info.height_mm = 190;
++ mode->width_mm = 113; mode->height_mm = 190;
++ mode->clock = 75624;
++ mode->hdisplay = 800; mode->hsync_start = 840; mode->hsync_end = 880; mode->htotal = 920;
++ mode->vdisplay = 1340; mode->vsync_start = 1350; mode->vsync_end = 1360; mode->vtotal = 1370;
++ mode->type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED;
++ drm_mode_set_name(mode); drm_mode_probed_add(connector, mode);
++ return 1;
++}
++static const struct drm_connector_helper_funcs t220_connector_helper_funcs = {
++ .get_modes = t220_get_modes,
++};
++static const struct drm_connector_funcs t220_connector_funcs = {
++ .reset = drm_atomic_helper_connector_reset,
++ .fill_modes = drm_helper_probe_single_connector_modes,
++ .destroy = drm_connector_cleanup,
++ .atomic_duplicate_state = drm_atomic_helper_connector_duplicate_state,
++ .atomic_destroy_state = drm_atomic_helper_connector_destroy_state,
++};
++/* Commits que solo apagan/encienden el CRTC no pasan por .update: enviar el
++ * evento pendiente aquí para que el compositor no quede esperando el flip. */
++static void t220_send_pending_event(struct drm_simple_display_pipe *pipe)
++{
++ struct drm_crtc *crtc = &pipe->crtc;
++ struct drm_pending_vblank_event *e = crtc->state->event;
++ if (!e)
++  return;
++ crtc->state->event = NULL;
++ spin_lock_irq(&crtc->dev->event_lock);
++ drm_crtc_send_vblank_event(crtc, e);
++ spin_unlock_irq(&crtc->dev->event_lock);
++}
++static void t220_enable(struct drm_simple_display_pipe *pipe,
++ struct drm_crtc_state *crtc_state, struct drm_plane_state *plane_state)
++{
++ struct drm_plane_state *state = pipe->plane.state;
++
++ /* pintar antes de encender la luz para no mostrar el cuadro viejo */
++ if (state && state->fb)
++  t220_present(state->fb, true);
++ if (!t220_on) {
++  t220_on = true;
++  if (t220_bl)
++   backlight_update_status(t220_bl);
++ }
++ t220_send_pending_event(pipe);
++}
++static void t220_disable(struct drm_simple_display_pipe *pipe)
++{
++ t220_on = false;
++ if (t220_bl)
++  backlight_update_status(t220_bl);
++ t220_send_pending_event(pipe);
++}
++static const struct drm_simple_display_pipe_funcs t220_pipe_funcs = {
++ .mode_valid = t220_mode_valid, .update = t220_update,
++ .enable = t220_enable, .disable = t220_disable,
++ .prepare_fb = drm_gem_fb_simple_display_pipe_prepare_fb,
++};
++static int t220_fb_dirty(struct drm_framebuffer *fb, struct drm_file *file,
++ unsigned flags, unsigned color, struct drm_clip_rect *clips,
++ unsigned num_clips)
++{
++ return t220_present(fb, false);
++}
++static const struct drm_framebuffer_funcs t220_fb_funcs = {
++ .destroy = drm_gem_fb_destroy,
++ .create_handle = drm_gem_fb_create_handle,
++ .dirty = t220_fb_dirty,
++};
++static struct drm_framebuffer *t220_fb_create(struct drm_device *drm,
++ struct drm_file *file, const struct drm_mode_fb_cmd2 *cmd)
++{
++ return drm_gem_fb_create_with_funcs(drm, file, cmd, &t220_fb_funcs);
++}
++static const struct drm_mode_config_funcs t220_mode_config_funcs = {
++ .fb_create = t220_fb_create,
++ .atomic_check = drm_atomic_helper_check,
++ .atomic_commit = drm_atomic_helper_commit,
++};
++#ifdef CONFIG_DRM_T220_SIMPLE_VMALLOC
++static const struct file_operations t220_fops = {
++ .owner = THIS_MODULE, .open = drm_open, .release = drm_release,
++ .unlocked_ioctl = drm_ioctl, .compat_ioctl = drm_compat_ioctl,
++ .poll = drm_poll, .read = drm_read, .llseek = noop_llseek,
++ .mmap = t220_gem_mmap,
++};
++#else
++DEFINE_DRM_GEM_FOPS(t220_fops);
++#endif
++
++static struct drm_driver t220_drm_driver = {
++ .driver_features = DRIVER_GEM | DRIVER_MODESET | DRIVER_ATOMIC | DRIVER_PRIME,
++ .fops = &t220_fops,
++ .name = "t220-simpledrm", .desc = "Galaxy Tab A7 Lite fbdev bridge",
++ .date = "20261220", .major = 1, .minor = 0,
++#ifdef CONFIG_DRM_T220_SIMPLE_VMALLOC
++ .gem_free_object_unlocked = t220_gem_free_object,
++ .gem_vm_ops = &t220_gem_vm_ops,
++ .dumb_create = t220_dumb_create,
++ .prime_handle_to_fd = drm_gem_prime_handle_to_fd,
++ .prime_fd_to_handle = drm_gem_prime_fd_to_handle,
++ .gem_prime_export = drm_gem_prime_export,
++ .gem_prime_import = drm_gem_prime_import,
++ .gem_prime_get_sg_table = t220_gem_prime_get_sg_table,
++ .gem_prime_import_sg_table = t220_gem_prime_import_sg_table,
++ .gem_prime_vmap = t220_gem_prime_vmap,
++ .gem_prime_vunmap = t220_gem_prime_vunmap,
++ .gem_prime_mmap = t220_gem_prime_mmap,
++#else
++ .gem_free_object_unlocked = drm_gem_cma_free_object,
++ .gem_vm_ops = &drm_gem_cma_vm_ops,
++ .dumb_create = drm_gem_cma_dumb_create,
++ .gem_prime_get_sg_table = drm_gem_cma_prime_get_sg_table,
++ .gem_prime_import_sg_table = drm_gem_cma_prime_import_sg_table,
++ .gem_prime_vmap = drm_gem_cma_prime_vmap,
++ .gem_prime_vunmap = drm_gem_cma_prime_vunmap,
++ .gem_prime_mmap = drm_gem_cma_prime_mmap,
++#endif
++};
++static int t220_probe(struct platform_device *pdev)
++{
++ struct t220_drm *t;
++ struct drm_device *drm;
++ struct drm_connector *connector;
++ int ret;
++ dev_info(&pdev->dev, "T220 DRM probe starting\n");
++#ifndef CONFIG_DRM_T220_SIMPLE_VMALLOC
++ /* platform_device_register_simple() devices get dummy_dma_ops on arm64:
++  * set a mask and real DMA ops so GEM CMA dumb buffers can be allocated. */
++ /* ops first: dummy_dma_ops reports every mask as unsupported */
++ arch_setup_dma_ops(&pdev->dev, 0, DMA_BIT_MASK(32) + 1, NULL, false);
++ ret = dma_coerce_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(32));
++ if (ret) { dev_err(&pdev->dev, "dma mask failed %d\n", ret); return ret; }
++ dev_info(&pdev->dev, "T220 DRM dma ops ready\n");
++#else
++ dev_info(&pdev->dev, "T220 DRM vmalloc GEM enabled\n");
++#endif
++ t = devm_kzalloc(&pdev->dev, sizeof(*t), GFP_KERNEL);
++ if (!t) { dev_err(&pdev->dev, "failed to allocate driver state\n"); return -ENOMEM; }
++ drm = drm_dev_alloc(&t220_drm_driver, &pdev->dev);
++ if (IS_ERR(drm)) { ret = PTR_ERR(drm); dev_err(&pdev->dev, "drm_dev_alloc failed: %d\n", ret); return ret; }
++ t->drm = drm; drm->dev_private = t;
++ drm_mode_config_init(drm);
++ drm->mode_config.min_width = drm->mode_config.max_width = 800;
++ drm->mode_config.min_height = drm->mode_config.max_height = 1340;
++ drm->mode_config.funcs = &t220_mode_config_funcs;
++ connector = devm_kzalloc(&pdev->dev, sizeof(*connector), GFP_KERNEL);
++ if (!connector) { ret = -ENOMEM; goto err; }
++ ret = drm_connector_init(drm, connector, &t220_connector_funcs, DRM_MODE_CONNECTOR_DSI);
++ if (ret) goto err;
++ drm_connector_helper_add(connector, &t220_connector_helper_funcs);
++ ret = drm_simple_display_pipe_init(drm, &t->pipe, &t220_pipe_funcs,
++  t220_formats, ARRAY_SIZE(t220_formats), NULL, connector);
++ if (ret) goto err;
++ drm_mode_config_reset(drm);
++ ret = drm_dev_register(drm, 0);
++ if (ret) goto err;
++ platform_set_drvdata(pdev, drm);
++ {
++  struct backlight_properties props = {
++   .type = BACKLIGHT_RAW, .max_brightness = 255, .brightness = 120,
++  };
++  struct backlight_device *bl = devm_backlight_device_register(&pdev->dev,
++   "t220-backlight", &pdev->dev, NULL, &t220_bl_ops, &props);
++  if (IS_ERR(bl))
++   dev_warn(&pdev->dev, "sin backlight: %ld\n", PTR_ERR(bl));
++  else
++   t220_bl = bl;
++ }
++ dev_info(&pdev->dev, "T220 DRM registered successfully\n");
++ return 0;
++err:
++ dev_err(&pdev->dev, "T220 DRM probe failed: %d\n", ret);
++ drm_mode_config_cleanup(drm); drm_dev_put(drm); return ret;
++}
++static int t220_remove(struct platform_device *pdev)
++{
++ struct drm_device *drm = platform_get_drvdata(pdev);
++ drm_dev_unregister(drm); drm_mode_config_cleanup(drm); drm_dev_put(drm);
++ return 0;
++}
++static struct platform_driver t220_platform_driver = {
++ .probe = t220_probe, .remove = t220_remove,
++ .driver = { .name = "t220-simpledrm" },
++};
++static struct platform_device *t220_pdev;
++static int __init t220_init(void)
++{
++ int ret;
++ pr_info("t220-simpledrm: init\n");
++ ret = platform_driver_register(&t220_platform_driver);
++ if (ret) { pr_err("t220-simpledrm: platform_driver_register failed: %d\n", ret); return ret; }
++ t220_pdev = platform_device_register_simple("t220-simpledrm", -1, NULL, 0);
++ if (IS_ERR(t220_pdev)) { ret = PTR_ERR(t220_pdev); pr_err("t220-simpledrm: platform_device_register failed: %d\n", ret); platform_driver_unregister(&t220_platform_driver); }
++ else pr_info("t220-simpledrm: platform device registered\n");
++ return ret;
++}
++static void __exit t220_exit(void)
++{ platform_device_unregister(t220_pdev); platform_driver_unregister(&t220_platform_driver); }
++module_init(t220_init); module_exit(t220_exit);
++MODULE_LICENSE("GPL");
+diff --git a/drivers/input/touchscreen/himax/himax_ic_hx83102j/himax_common.c b/drivers/input/touchscreen/himax/himax_ic_hx83102j/himax_common.c
+index 5ddf3091d..78a15c8fc 100644
+--- a/drivers/input/touchscreen/himax/himax_ic_hx83102j/himax_common.c
++++ b/drivers/input/touchscreen/himax/himax_ic_hx83102j/himax_common.c
+@@ -1131,8 +1131,26 @@ static int i_get_FW(void)
+ 	int ret = -1;
+ 	int result = NO_ERR;
+ 
+-	ret = request_firmware(&hxfw, g_fw_boot_upgrade_name, private_ts->dev);
+-	I("%s: request file %s finished\n", __func__, g_fw_boot_upgrade_name);
++	/* The DT-derived name depends on chip/project data populated during probe.
++	 * On some cold boots that data is not ready here; use the known HX83102E
++	 * panel image shipped by the T220 firmware package.
++	 */
++	if (!g_fw_boot_upgrade_name || !g_fw_boot_upgrade_name[0]) {
++		I("%s: empty DT firmware name; falling back to Himax_mdt_firmware.bin\n",
++			__func__);
++		ret = -EINVAL;
++	} else {
++		ret = request_firmware(&hxfw, g_fw_boot_upgrade_name, private_ts->dev);
++	}
++	if (ret < 0 && (!g_fw_boot_upgrade_name ||
++		strcmp(g_fw_boot_upgrade_name, "Himax_mdt_firmware.bin"))) {
++		I("%s: request %s failed (%d); trying T220 fallback firmware\n",
++			__func__, g_fw_boot_upgrade_name ? g_fw_boot_upgrade_name : "<null>", ret);
++		ret = request_firmware(&hxfw, "Himax_mdt_firmware.bin", private_ts->dev);
++	}
++	I("%s: request file %s finished (ret=%d)\n", __func__,
++		ret == 0 && g_fw_boot_upgrade_name && g_fw_boot_upgrade_name[0] ?
++		g_fw_boot_upgrade_name : "Himax_mdt_firmware.bin", ret);
+ 	if (ret < 0) {
+ #if defined(HX_FIRMWARE_HEADER)
+ 		if (get_fw_index(HX_FWTYPE_NORMAL) >= 0) {
+diff --git a/drivers/input/touchscreen/mediatek/hxchipset_ot8/himax_platform.c b/drivers/input/touchscreen/mediatek/hxchipset_ot8/himax_platform.c
+index 4f6d84bf0..c9b9c462e 100644
+--- a/drivers/input/touchscreen/mediatek/hxchipset_ot8/himax_platform.c
++++ b/drivers/input/touchscreen/mediatek/hxchipset_ot8/himax_platform.c
+@@ -748,11 +748,12 @@ static int himax_common_probe_spi(struct spi_device *spi)
+ 	private_ts = ts;
+ 	mutex_init(&ts->rw_lock);
+ 
++	/* Set the firmware name first: common_init queues the load 200 ms later. */
++	himax_update_module_info();
+ 	ret = himax_chip_common_init();
+ 	if (ret < 0)
+ 		goto err_common_init_failed;
+ /*TabA7 Lite code for SR-AX3565-01-840 by liupengtao at 20210524 start*/
+-	himax_update_module_info();
+ /*TabA7 Lite code for SR-AX3565-01-840 by liupengtao at 20210524 end*/
+ 	platform_device_register(&hwinfo_device);
+ 	hx_test_node_init(&hwinfo_device);
+diff --git a/drivers/misc/mediatek/connectivity/Makefile b/drivers/misc/mediatek/connectivity/Makefile
+index d0bf845a5..f12755276 100755
+--- a/drivers/misc/mediatek/connectivity/Makefile
++++ b/drivers/misc/mediatek/connectivity/Makefile
+@@ -95,7 +95,7 @@ endif
+ obj-y += common/
+ obj-y += wlan/adaptor/
+ obj-y += wlan/core/gen4m/
+-obj-y += gps/
++# obj-y += gps/
+ 
+ # For FM built-in mode
+ # for fmradio options
+@@ -148,5 +148,5 @@ $(info CFG_FM_CHIP_ID is [${CFG_FM_CHIP_ID}])
+ $(info CFG_FM_CHIP is [${CFG_FM_CHIP}])
+ $(info CFG_BUILD_CONNAC2 is [${CFG_BUILD_CONNAC2}])
+ 
+-obj-y += fmradio/
++# obj-y += fmradio/
+ obj-y += bt/mt66xx/wmt/
+diff --git a/drivers/misc/mediatek/connectivity/bt/mt66xx/wmt/Makefile b/drivers/misc/mediatek/connectivity/bt/mt66xx/wmt/Makefile
+index b3666584b..ae5d5beda 100644
+--- a/drivers/misc/mediatek/connectivity/bt/mt66xx/wmt/Makefile
++++ b/drivers/misc/mediatek/connectivity/bt/mt66xx/wmt/Makefile
+@@ -15,7 +15,7 @@ endif
+ #endif
+ 
+ # Force build fail on modpost warning
+-KBUILD_MODPOST_FAIL_ON_WARNINGS := y
++
+ 
+ # platform
+ ccflags-y += -D CONNAC1X_CHIPID=$(BT_PLATFORM)
+@@ -58,7 +58,7 @@ else
+ MODULE_NAME := bt_drv
+ endif
+ 
+-obj-y += $(MODULE_NAME).o
++obj-m += $(MODULE_NAME).o
+ 
+ ccflags-y += -D CREATE_NODE_DYNAMIC=1
+ 
+diff --git a/drivers/misc/mediatek/connectivity/bt/mt66xx/wmt/stp_chrdev_bt.c b/drivers/misc/mediatek/connectivity/bt/mt66xx/wmt/stp_chrdev_bt.c
+index d8e3df704..e8595c0f2 100644
+--- a/drivers/misc/mediatek/connectivity/bt/mt66xx/wmt/stp_chrdev_bt.c
++++ b/drivers/misc/mediatek/connectivity/bt/mt66xx/wmt/stp_chrdev_bt.c
+@@ -979,4 +979,9 @@ void mtk_wcn_stpbt_drv_exit(void)
+ {
+ 	return BT_exit();
+ }
+-EXPORT_SYMBOL(mtk_wcn_stpbt_drv_exit);
+\ No newline at end of file
++EXPORT_SYMBOL(mtk_wcn_stpbt_drv_exit);
++
++#ifdef MODULE
++module_init(mtk_wcn_stpbt_drv_init);
++module_exit(mtk_wcn_stpbt_drv_exit);
++#endif
+diff --git a/drivers/misc/mediatek/connectivity/common/Makefile b/drivers/misc/mediatek/connectivity/common/Makefile
+index 48089b52d..eea711699 100644
+--- a/drivers/misc/mediatek/connectivity/common/Makefile
++++ b/drivers/misc/mediatek/connectivity/common/Makefile
+@@ -31,7 +31,7 @@ ifeq ($(TARGET_BUILD_VARIANT),$(filter $(TARGET_BUILD_VARIANT),userdebug user))
+ endif
+ 
+ # Force build fail on modpost warning
+-KBUILD_MODPOST_FAIL_ON_WARNINGS := y
++
+ ###############################################################################
+ 
+ ifeq ($(CONFIG_ARM64), y)
+@@ -111,7 +111,7 @@ endif
+ 
+ ###############################################################################
+ MODULE_NAME := wmt_drv
+-obj-y += $(MODULE_NAME).o
++obj-m += $(MODULE_NAME).o
+ 
+ ###############################################################################
+ # common_detect
+diff --git a/drivers/misc/mediatek/connectivity/wlan/adaptor/Makefile b/drivers/misc/mediatek/connectivity/wlan/adaptor/Makefile
+index 9d6d13a44..c5ca60622 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/adaptor/Makefile
++++ b/drivers/misc/mediatek/connectivity/wlan/adaptor/Makefile
+@@ -6,7 +6,7 @@ ifndef TOP
+ endif
+ 
+ # Force build fail on modpost warning
+-KBUILD_MODPOST_FAIL_ON_WARNINGS := y
++
+ 
+ ccflags-y += \
+     -I$(srctree)/drivers/misc/mediatek/include/mt-plat \
+@@ -46,7 +46,7 @@ ccflags-y += -D MTK_WCN_WMT_STP_EXP_SYMBOL_ABSTRACT
+ ccflags-y += -D CREATE_NODE_DYNAMIC=1
+ 
+ MODULE_NAME := wmt_wifi_chrdev
+-obj-y += $(MODULE_NAME).o
++obj-m += $(MODULE_NAME).o
+ 
+ # Wi-Fi character device driver
+ $(MODULE_NAME)-objs += wmt_cdev_wifi.o
+diff --git a/drivers/misc/mediatek/connectivity/wlan/adaptor/wmt_cdev_wifi.c b/drivers/misc/mediatek/connectivity/wlan/adaptor/wmt_cdev_wifi.c
+index b4ad842b5..b5c072a0f 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/adaptor/wmt_cdev_wifi.c
++++ b/drivers/misc/mediatek/connectivity/wlan/adaptor/wmt_cdev_wifi.c
+@@ -880,4 +880,9 @@ void mtk_wcn_wmt_wifi_exit(void)
+ {
+ 	return WIFI_exit();
+ }
+-EXPORT_SYMBOL(mtk_wcn_wmt_wifi_exit);
+\ No newline at end of file
++EXPORT_SYMBOL(mtk_wcn_wmt_wifi_exit);
++
++#ifdef MODULE
++module_init(mtk_wcn_wmt_wifi_init);
++module_exit(mtk_wcn_wmt_wifi_exit);
++#endif
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Makefile b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Makefile
+index ad46baefa..190c84275 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Makefile
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Makefile
+@@ -39,7 +39,7 @@ ccflags-y += -Wno-parentheses
+ ccflags-y += -Wno-void-pointer-to-int-cast
+ 
+ ifeq ($(os), none)
+-ccflags-y += -I/usr/include/
++
+ ccflags-y += -DCFG_VIRTUAL_OS
+ ccflags-y += -DCFG_REMIND_IMPLEMENT
+ endif
+@@ -610,7 +610,7 @@ ifneq ($(PLATFORM_FLAGS), )
+     ccflags-y += $(PLATFORM_FLAGS)
+ endif
+ 
+-obj-y += $(MODULE_NAME).o
++obj-m += $(MODULE_NAME).o
+ 
+ ifneq ($(filter yes,$(MTK_TC10_IN_HOUSE)),)
+ ccflags-y += -DMTK_TC10_IN_HOUSE
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_init.c b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_init.c
+index c3c90a520..3158c9496 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_init.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_init.c
+@@ -6646,3 +6646,9 @@ EXPORT_SYMBOL(mtk_wcn_wlan_gen4_exit);
+ device_initcall(initWlan);
+ 
+ #endif
++
++
++#if defined(MODULE) && (CFG_BUILT_IN_DRIVER == 1) && (MTK_WCN_HIF_AXI == 1)
++module_init(mtk_wcn_wlan_gen4_init);
++module_exit(mtk_wcn_wlan_gen4_exit);
++#endif
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_sys.c b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_sys.c
+index cae6518c3..98b4e4d97 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_sys.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_sys.c
+@@ -39,8 +39,8 @@
+ #include <linux/init.h>
+ 
+ #if WLAN_INCLUDE_SYS
+-extern void fw_log_wifi_write_log_to_file(
+-		int32_t i4DumpInProgress) __attribute__((weak));
++/* sin fw_log en wmt_wifi_chrdev: un weak indefinido no carga como modulo */
++static void fw_log_wifi_write_log_to_file(int32_t i4DumpInProgress) { }
+ 
+ /*******************************************************************************
+  *                              C O N S T A N T S
+diff --git a/drivers/misc/mediatek/scp/cm4/Makefile b/drivers/misc/mediatek/scp/cm4/Makefile
+index f171d9fd7..5aa6acd80 100644
+--- a/drivers/misc/mediatek/scp/cm4/Makefile
++++ b/drivers/misc/mediatek/scp/cm4/Makefile
+@@ -4,6 +4,7 @@ SCP_VERSION_PATH := ./$(SCP_VERSION)
+ obj-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp.o
+ scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp_feature_table.o scp_awake.o
+ scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp_dvfs.o
++scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp_fwload.o
+ 
+ scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += $(SCP_VERSION_PATH)/scp_helper.o
+ scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += $(SCP_VERSION_PATH)/scp_excep.o
+@@ -32,6 +33,7 @@ CFLAGS_scp_ipi.o += -DDEBUG
+ CFLAGS_scp_irq.o += -DDEBUG
+ CFLAGS_scp_dvfs.o += -DDEBUG
+ CFLAGS_scp_scpctl.o += -DDEBUG
++CFLAGS_scp_fwload.o += -DDEBUG
+ #endif
+ 
+ ccflags-$(CONFIG_MTK_PMIC_CHIP_MT6335)+= -I$(srctree)/drivers/misc/mediatek/pmic/include/mt6335
+diff --git a/drivers/misc/mediatek/scp/cm4/scp_fwload.c b/drivers/misc/mediatek/scp/cm4/scp_fwload.c
+new file mode 100644
+index 000000000..601c74e78
+--- /dev/null
++++ b/drivers/misc/mediatek/scp/cm4/scp_fwload.c
+@@ -0,0 +1,847 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * scp_fwload.c - arranque del coprocesador SCP (CM4) cuando el bootloader no lo hizo.
++ *
++ * En la SM-T220, arrancando Linux desde la partición recovery, LK no carga el
++ * firmware del SCP y deja el nodo scp@10500000 del árbol de dispositivos sin
++ * habilitar, así que scp_device_probe() ni siquiera corre y scp_init() termina en
++ * "[SCP] scp disabled!!". Sin SCP no hay acelerómetro, luz ni brújula: cuelgan de él.
++ *
++ * Este archivo hace, desde el kernel, lo mismo que hace LK:
++ *   1. early_initcall: habilita el nodo del árbol para que el driver normal de MTK
++ *      mapee registros, memoria reservada e IRQ.
++ *   2. Freno en reset_scp(): no suelta el reset del SCP mientras no haya firmware.
++ *   3. Disparador en /sys/kernel/scp_fwload/load: pide el firmware con
++ *      request_firmware(), reserva DRAM accesible por el SCP, copia el loader a la
++ *      TCM, arma scp_region_info en TCM+0x400 y suelta el reset.
++ *
++ * Todo lo que puede fallar pasa en contexto de proceso desde sysfs y devuelve error:
++ * nunca debe colgar el arranque.
++ *
++ * Copyright (c) 2026 Corvis / Atomicxam
++ */
++
++#define pr_fmt(fmt) "[SCP] fwload: " fmt
++
++#include <stdarg.h>
++
++#include <asm/barrier.h>
++#include <linux/delay.h>
++#include <linux/dma-mapping.h>
++#include <linux/firmware.h>
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/kernel.h>
++#include <linux/kobject.h>
++#include <linux/module.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/slab.h>
++#include <linux/string.h>
++#include <linux/sysfs.h>
++
++#include "scp_ipi.h"
++#include "scp_helper.h"
++#include "scp_feature_define.h"
++
++#if ENABLE_SCP_EMI_PROTECTION
++#ifdef CONFIG_MTK_EMI_LEGACY
++#include <mt_emi_api.h>
++#endif
++#endif
++
++/* ------------------------------------------------------------------ */
++/* Formato de la imagen MTK (partición scp1)                           */
++/* ------------------------------------------------------------------ */
++
++#define MTK_IMG_MAGIC		0x58881688u
++#define MTK_IMG_MAGIC2		0x58891689u
++#define MTK_IMG_NAME_LEN	32
++
++struct mtk_img_hdr {
++	__le32 magic;
++	__le32 dsize;
++	char   name[MTK_IMG_NAME_LEN];
++	__le32 pad0;
++	__le32 pad1;
++	__le32 magic2;
++	__le32 hdr_size;
++	__le32 unk0;
++	__le32 type;
++	__le32 unk1;
++	__le32 align;
++} __packed;
++
++#define SCP_LOADER_NAME		"tinysys-loader-CM4_A"
++#define SCP_FIRMWARE_NAME	"tinysys-scp-CM4_A"
++#define SCP_DRAM_NAME		"tinysys-scp-CM4_A_dram"
++
++/*
++ * El loader copia el firmware desde DRAM a TCM+SCP_RTOS_START. LK calcula el tamaño
++ * a copiar como (sram_size - SCP_RTOS_START - SCP_TCM_TAIL), verificado contra un log
++ * UART de LK en MT6765: 0x40000 - 0x800 - 0x4000 = 0x3b800 = 243712 bytes.
++ */
++#define SCP_TCM_TAIL_DEFAULT	0x4000u
++
++/* Desplazamiento fijo loader->firmware, tanto en DRAM como en la TCM. */
++#define SCP_FW_DRAM_OFFSET	SCP_RTOS_START
++
++/* LK pone ap_dram_start 512 KiB mas arriba que el loader. */
++#define SCP_DRAM_L1C_OFFSET	0x80000u
++
++/* Sin soporte L1C: es lo que pone LK ("[SCP] no l1c support"). */
++#define SCP_NO_L1C		0xffffffffu
++
++/* La region remapeada del SCP esta fija en 0x4000_0000 - 0x8FFF_FFFF. */
++#define SCP_DRAM_MIN		0x40000000ull
++#define SCP_DRAM_MAX		0x90000000ull
++
++/* El loader solo remapea el nibble alto: todo debe caber en una ventana de 256 MiB. */
++#define SCP_WINDOW_SHIFT	28
++
++#define SCP_ALLOC_TRIES		32
++
++/* Reserva hecha al arrancar: despues la DRAM contigua bajo 0x90000000 se agota. */
++#define SCP_BUF_PREALLOC	0xa0000u
++
++/* ------------------------------------------------------------------ */
++/* Parametros                                                          */
++/* ------------------------------------------------------------------ */
++
++static bool fwload_dt = true;
++module_param(fwload_dt, bool, 0444);
++MODULE_PARM_DESC(fwload_dt,
++	"Habilitar el nodo scp del arbol de dispositivos si LK lo dejo deshabilitado");
++
++static char *fwload_name = "mediatek/mt6765/scp.img";
++module_param(fwload_name, charp, 0644);
++MODULE_PARM_DESC(fwload_name,
++	"Ruta del firmware bajo /lib/firmware (volcado integro de la particion scp1)");
++
++static unsigned int fwload_fwsize;
++module_param(fwload_fwsize, uint, 0644);
++MODULE_PARM_DESC(fwload_fwsize,
++	"Forzar ap_firmware_size (0 = calcularlo como LK)");
++
++static unsigned int fwload_tcm_tail = SCP_TCM_TAIL_DEFAULT;
++module_param(fwload_tcm_tail, uint, 0644);
++MODULE_PARM_DESC(fwload_tcm_tail,
++	"Bytes del final de la TCM que LK no usa para el firmware");
++
++static int fwload_mpu_region = -1;
++module_param(fwload_mpu_region, int, 0644);
++MODULE_PARM_DESC(fwload_mpu_region,
++	"Id de region EMI MPU para el buffer del firmware (-1 = no tocar la EMI MPU)");
++
++static bool fwload_dram = true;
++module_param(fwload_dram, bool, 0644);
++MODULE_PARM_DESC(fwload_dram,
++	"Cargar tinysys-scp-CM4_A_dram en ap_dram_start (SCP 0x80000)");
++
++static unsigned int fwload_dram_size = 0xffffffffu;	/* con 0x6a28 el SCP se cuelga: LK tambien usa "sin l1c" */
++module_param(fwload_dram_size, uint, 0644);
++MODULE_PARM_DESC(fwload_dram_size,
++	"Forzar ap_dram_size (0 = tamanio de la seccion, 0xffffffff = declarar sin l1c)");
++
++static int fwload_l1c = -1;
++module_param(fwload_l1c, int, 0644);
++MODULE_PARM_DESC(fwload_l1c,
++	"Il1c_con/Dl1c_con: -1 plantilla del loader, -2 calculado ((tam>>12)+1)<<8, 0 forzar 0, >0 valor literal");
++
++static unsigned int fwload_ready_ms = 3000;
++module_param(fwload_ready_ms, uint, 0644);
++MODULE_PARM_DESC(fwload_ready_ms,
++	"Milisegundos de espera a que el SCP avise que esta listo");
++
++/* ------------------------------------------------------------------ */
++/* Estado                                                              */
++/* ------------------------------------------------------------------ */
++
++extern unsigned int scp_enable[SCP_CORE_TOTAL];
++extern unsigned int mpu_region_id;
++
++/* lo guarda scp_device_probe(), ver el parche de scp_helper.c */
++struct platform_device *scp_fwload_pdev;
++EXPORT_SYMBOL_GPL(scp_fwload_pdev);
++
++static DEFINE_MUTEX(fwload_lock);
++
++static bool		fwload_no_lk;		/* LK dejo el nodo deshabilitado */
++static bool		fwload_done;		/* firmware ya cargado por nosotros */
++static void		*fwload_buf_virt;	/* buffer DRAM (coherente) */
++static dma_addr_t	fwload_buf_dma;
++static size_t		fwload_buf_size;
++static char		fwload_msg[256] = "sin disparar";
++
++static void fwload_set_msg(const char *fmt, ...)
++{
++	va_list args;
++
++	va_start(args, fmt);
++	vsnprintf(fwload_msg, sizeof(fwload_msg), fmt, args);
++	va_end(args);
++}
++
++/* ------------------------------------------------------------------ */
++/* 1. Arreglo del arbol de dispositivos                                */
++/* ------------------------------------------------------------------ */
++
++static int __init fwload_set_string_prop(struct device_node *np,
++					 const char *name, const char *value)
++{
++	struct property *prop;
++
++	prop = kzalloc(sizeof(*prop), GFP_KERNEL);
++	if (!prop)
++		return -ENOMEM;
++
++	prop->name = kstrdup(name, GFP_KERNEL);
++	prop->value = kstrdup(value, GFP_KERNEL);
++	prop->length = strlen(value) + 1;
++
++	if (!prop->name || !prop->value) {
++		kfree(prop->name);
++		kfree(prop->value);
++		kfree(prop);
++		return -ENOMEM;
++	}
++
++	return of_update_property(np, prop);
++}
++
++/*
++ * Corre antes de of_platform_default_populate_init() (arch_initcall_sync), asi que
++ * todavia estamos a tiempo de que el platform_device se cree.
++ */
++static int __init scp_fwload_dt_fixup(void)
++{
++	struct device_node *np;
++	const char *core_status = NULL;
++	int ret;
++
++	if (!fwload_dt)
++		return 0;
++
++	np = of_find_compatible_node(NULL, NULL, "mediatek,scp");
++	if (!np) {
++		pr_notice("no hay nodo \"mediatek,scp\" en el arbol vivo; nada que hacer\n");
++		return 0;
++	}
++
++	if (!of_device_is_available(np)) {
++		ret = fwload_set_string_prop(np, "status", "okay");
++		fwload_no_lk = true;
++		pr_notice("nodo %pOF estaba deshabilitado, status=okay (%d)\n", np, ret);
++	}
++
++	if (of_property_read_string(np, "core_1", &core_status) ||
++	    strcmp(core_status, "enable") != 0) {
++		ret = fwload_set_string_prop(np, "core_1", "enable");
++		pr_notice("core_1 no era \"enable\", corregido (%d)\n", ret);
++	}
++
++	of_node_put(np);
++	return 0;
++}
++early_initcall(scp_fwload_dt_fixup);
++
++/* ------------------------------------------------------------------ */
++/* 2. Freno del reset                                                  */
++/* ------------------------------------------------------------------ */
++
++/*
++ * Devuelve true si LK dejo un scp_region_info verosimil en la TCM, es decir si el
++ * SCP ya fue cargado por el bootloader. En un arranque Android normal esto es cierto
++ * y el comportamiento del driver no cambia en nada.
++ */
++static bool scp_fwload_lk_loaded(void)
++{
++	struct scp_region_info_st info;
++
++	if (fwload_no_lk || !scpreg.sram)
++		return false;
++
++	memcpy_from_scp(&info, (void __iomem *)((char __iomem *)scpreg.sram +
++			SCP_REGION_INFO_OFFSET), sizeof(info));
++
++	if (!info.ap_loader_start)
++		return false;
++	if (!info.ap_loader_size || info.ap_loader_size > 0x1000)
++		return false;
++	if (info.ap_firmware_start != info.ap_loader_start + SCP_FW_DRAM_OFFSET)
++		return false;
++
++	return true;
++}
++
++/*
++ * La llama reset_scp() antes de soltar el reset. Si devuelve false el SCP se queda
++ * parado en vez de ejecutar basura desde una TCM vacia.
++ */
++bool scp_fwload_boot_allowed(void)
++{
++	static int cached = -1;
++
++	if (fwload_done)
++		return true;
++
++	if (cached < 0)
++		cached = scp_fwload_lk_loaded() ? 1 : 0;
++
++	if (!cached)
++		pr_notice("SCP en reset, esperando disparador: echo 1 > /sys/kernel/scp_fwload/load\n");
++
++	return cached == 1;
++}
++EXPORT_SYMBOL_GPL(scp_fwload_boot_allowed);
++
++/*
++ * La llama scp_init() antes del primer acceso a la TCM. Solo actua si LK no cargo el
++ * SCP: scp_enable_sram() apaga los bloques por un instante, y con el SCP vivo eso
++ * borraria su memoria. Deja region_info en cero para que scp_recovery_init() no
++ * mapee direcciones al azar.
++ */
++void scp_fwload_prepare_sram(void)
++{
++	if (!fwload_no_lk)
++		return;
++
++	pr_notice("LK no cargo el SCP: enciendo su SRAM y la limpio\n");
++	writel(0, scpreg.cfg);			/* en reset */
++	dsb(SY);
++	scp_enable_sram();
++	dsb(SY);
++	memset_io((void __iomem *)scpreg.sram, 0, scpreg.scp_tcmsize);
++	dsb(SY);
++	pr_notice("SRAM lista (0x%x bytes)\n", scpreg.scp_tcmsize);
++}
++
++/* ------------------------------------------------------------------ */
++/* 3. Carga                                                            */
++/* ------------------------------------------------------------------ */
++
++struct fwload_section {
++	const u8 *data;
++	u32 size;
++};
++
++static int fwload_find_sections(const struct firmware *fw,
++				struct fwload_section *loader,
++				struct fwload_section *image,
++				struct fwload_section *dram)
++{
++	size_t off = 0;
++	int found = 0;
++
++	memset(loader, 0, sizeof(*loader));
++	memset(image, 0, sizeof(*image));
++	memset(dram, 0, sizeof(*dram));
++
++	while (off + sizeof(struct mtk_img_hdr) <= fw->size) {
++		const struct mtk_img_hdr *h =
++			(const struct mtk_img_hdr *)(fw->data + off);
++		char name[MTK_IMG_NAME_LEN + 1];
++		u32 dsize, hdr_size;
++
++		if (le32_to_cpu(h->magic) != MTK_IMG_MAGIC)
++			break;
++		if (le32_to_cpu(h->magic2) != MTK_IMG_MAGIC2)
++			break;
++
++		dsize = le32_to_cpu(h->dsize);
++		hdr_size = le32_to_cpu(h->hdr_size);
++		if (!hdr_size || hdr_size > 0x1000)
++			break;
++		if (off + hdr_size + (size_t)dsize > fw->size)
++			break;
++
++		memcpy(name, h->name, MTK_IMG_NAME_LEN);
++		name[MTK_IMG_NAME_LEN] = '\0';
++
++		if (!strcmp(name, SCP_LOADER_NAME) && !loader->data) {
++			loader->data = fw->data + off + hdr_size;
++			loader->size = dsize;
++			found++;
++		} else if (!strcmp(name, SCP_FIRMWARE_NAME) && !image->data) {
++			image->data = fw->data + off + hdr_size;
++			image->size = dsize;
++			found++;
++		} else if (!strcmp(name, SCP_DRAM_NAME) && !dram->data) {
++			dram->data = fw->data + off + hdr_size;
++			dram->size = dsize;
++			found++;
++		}
++
++		pr_debug("seccion \"%s\" off=0x%zx size=0x%x\n", name, off, dsize);
++
++		off += hdr_size + dsize;
++		off = ALIGN(off, 16);
++	}
++
++	if (!loader->data || !image->data) {
++		pr_err("faltan secciones en %s (loader=%d imagen=%d)\n",
++		       fwload_name, !!loader->data, !!image->data);
++		return -EINVAL;
++	}
++
++	/* La cola del loader (0x400-0x438) es la plantilla de scp_region_info: LK
++	 * tambien escribe encima.
++	 */
++	if (loader->size > SCP_REGION_INFO_OFFSET + sizeof(struct scp_region_info_st)) {
++		pr_err("loader de 0x%x bytes: pisaria scp_region_info\n", loader->size);
++		return -EINVAL;
++	}
++
++	return 0;
++}
++
++static void fwload_free_buf(void)
++{
++	if (fwload_buf_virt) {
++		dma_free_coherent(&scp_fwload_pdev->dev, fwload_buf_size,
++				  fwload_buf_virt, fwload_buf_dma);
++		fwload_buf_virt = NULL;
++		fwload_buf_size = 0;
++	}
++}
++
++static bool fwload_phys_ok(dma_addr_t phys, size_t size)
++{
++	u64 first = (u64)phys;
++	u64 last = (u64)phys + size - 1;
++
++	if (first < SCP_DRAM_MIN || last >= SCP_DRAM_MAX)
++		return false;
++	if ((first >> SCP_WINDOW_SHIFT) != (last >> SCP_WINDOW_SHIFT))
++		return false;
++
++	return true;
++}
++
++/*
++ * dma_alloc_coherent no garantiza ni el rango ni que no se cruce una ventana de
++ * 256 MiB, asi que pedimos hasta SCP_ALLOC_TRIES veces, nos quedamos con la primera
++ * buena y soltamos las malas al final.
++ */
++static int fwload_alloc_buf(size_t size)
++{
++	struct device *dev = &scp_fwload_pdev->dev;
++	void *bad_virt[SCP_ALLOC_TRIES];
++	dma_addr_t bad_dma[SCP_ALLOC_TRIES];
++	int nbad = 0, i, ret = -ENOMEM;
++
++	dma_set_coherent_mask(dev, DMA_BIT_MASK(32));
++
++	for (i = 0; i < SCP_ALLOC_TRIES; i++) {
++		dma_addr_t dma;
++		void *virt = dma_alloc_coherent(dev, size, &dma, GFP_KERNEL);
++
++		if (!virt)
++			break;
++
++		if (fwload_phys_ok(dma, size)) {
++			fwload_buf_virt = virt;
++			fwload_buf_dma = dma;
++			fwload_buf_size = size;
++			ret = 0;
++			break;
++		}
++
++		pr_notice("descarto buffer en 0x%llx (fuera de rango o cruza 256 MiB)\n",
++			  (u64)dma);
++		bad_virt[nbad] = virt;
++		bad_dma[nbad] = dma;
++		nbad++;
++	}
++
++	for (i = 0; i < nbad; i++)
++		dma_free_coherent(dev, size, bad_virt[i], bad_dma[i]);
++
++	if (ret)
++		pr_err("no consegui DRAM en 0x%llx-0x%llx sin cruzar 256 MiB\n",
++		       SCP_DRAM_MIN, SCP_DRAM_MAX - 1);
++
++	return ret;
++}
++
++#if ENABLE_SCP_EMI_PROTECTION
++#ifdef CONFIG_MTK_EMI_LEGACY
++static void fwload_set_mpu(dma_addr_t start, size_t size)
++{
++	struct emi_region_info_t region_info;
++
++	if (fwload_mpu_region < 0)
++		return;
++
++	region_info.region = fwload_mpu_region;
++	region_info.start = (unsigned long long)start;
++	region_info.end = (unsigned long long)start + size - 1;
++
++	SET_ACCESS_PERMISSION(region_info.apc, UNLOCK,
++			FORBIDDEN, FORBIDDEN, FORBIDDEN, FORBIDDEN,
++			FORBIDDEN, FORBIDDEN, FORBIDDEN, FORBIDDEN,
++			FORBIDDEN, FORBIDDEN, FORBIDDEN, FORBIDDEN,
++			NO_PROTECTION, FORBIDDEN, FORBIDDEN, NO_PROTECTION);
++
++	pr_notice("EMI MPU region %d: 0x%llx - 0x%llx\n",
++		  fwload_mpu_region, (u64)region_info.start, (u64)region_info.end);
++
++	emi_mpu_set_protection(&region_info);
++}
++#else
++static void fwload_set_mpu(dma_addr_t start, size_t size)
++{
++	if (fwload_mpu_region >= 0)
++		pr_notice("EMI MPU no legacy: no implementado, se omite\n");
++}
++#endif
++#else
++static void fwload_set_mpu(dma_addr_t start, size_t size) { }
++#endif
++
++static u32 fwload_calc_fwsize(u32 img_size)
++{
++	u32 sram = scpreg.scp_tcmsize;
++	u32 size;
++
++	/* scp_sramSize (dts) y el tamanio del recurso reg[0] deberian coincidir;
++	 * si no, nos quedamos con el menor: que el loader CM4 escriba fuera de la
++	 * TCM es una falla de bus en el SCP.
++	 */
++	if (!sram || (scpreg.total_tcmsize && scpreg.total_tcmsize < sram))
++		sram = scpreg.total_tcmsize;
++
++	if (fwload_fwsize)
++		return fwload_fwsize;
++
++	if (sram <= SCP_RTOS_START + fwload_tcm_tail) {
++		pr_err("scp_sramSize=0x%x demasiado chico\n", sram);
++		return 0;
++	}
++
++	size = sram - SCP_RTOS_START - fwload_tcm_tail;
++
++	/* nunca copiar mas de lo que hay en la imagen */
++	if (size > img_size)
++		size = img_size;
++
++	/* ni mas de lo que cabe en la TCM */
++	if (size > sram - SCP_RTOS_START)
++		size = sram - SCP_RTOS_START;
++
++	return size & ~3u;	/* el loader copia de a palabras */
++}
++
++static int scp_fwload_do(bool release_reset)
++{
++	const struct firmware *fw = NULL;
++	struct fwload_section loader, image, dram;
++	struct scp_region_info_st info;
++	size_t need;
++	u32 fwsize;
++	int ret, waited;
++
++	if (!scp_fwload_pdev) {
++		fwload_set_msg("el driver del SCP no probo: revisar el nodo del arbol");
++		pr_err("%s\n", fwload_msg);
++		return -ENODEV;
++	}
++
++	if (!scpreg.sram || !scpreg.cfg || !scpreg.clkctrl) {
++		fwload_set_msg("registros del SCP sin mapear");
++		pr_err("%s\n", fwload_msg);
++		return -ENODEV;
++	}
++
++	if (!scp_enable[SCP_A_ID]) {
++		fwload_set_msg("scp_enable[SCP_A] = 0: core_1 no quedo en \"enable\"");
++		pr_err("%s\n", fwload_msg);
++		return -ENODEV;
++	}
++
++	ret = request_firmware(&fw, fwload_name, &scp_fwload_pdev->dev);
++	if (ret) {
++		fwload_set_msg("request_firmware(%s) = %d", fwload_name, ret);
++		pr_err("%s\n", fwload_msg);
++		return ret;
++	}
++
++	ret = fwload_find_sections(fw, &loader, &image, &dram);
++	if (ret) {
++		fwload_set_msg("la imagen %s no tiene las secciones esperadas",
++			       fwload_name);
++		goto out_fw;
++	}
++
++	fwsize = fwload_calc_fwsize(image.size);
++	if (!fwsize) {
++		fwload_set_msg("no pude calcular ap_firmware_size");
++		ret = -EINVAL;
++		goto out_fw;
++	}
++
++	/* En DRAM va el loader en +0 y la imagen ENTERA en +0x800: los overlays de
++	 * los drivers de sensores viven mas alla de ap_firmware_size y el firmware
++	 * los va a buscar a DRAM.
++	 */
++	need = SCP_FW_DRAM_OFFSET + max_t(size_t, image.size, fwsize);
++	/* La ventana L1C empieza en SCP 0x80000 == desplazamiento 0x80000 del buffer:
++	 * direccion SCP X >= 0x80000  <->  fisica ap_loader_start + X.
++	 */
++	if (fwload_dram && dram.data)
++		need = max_t(size_t, need, SCP_DRAM_L1C_OFFSET + dram.size);
++	need = PAGE_ALIGN(need);
++
++	/* normalmente ya esta reservado desde scp_fwload_init() */
++	ret = 0;
++	if (!fwload_buf_virt || fwload_buf_size < need) {
++		fwload_free_buf();
++		ret = fwload_alloc_buf(need);
++	}
++	if (ret) {
++		fwload_set_msg("sin DRAM accesible por el SCP (%zu bytes)", need);
++		goto out_fw;
++	}
++
++	memset(fwload_buf_virt, 0, fwload_buf_size);
++	memcpy(fwload_buf_virt, loader.data, loader.size);
++	memcpy((char *)fwload_buf_virt + SCP_FW_DRAM_OFFSET, image.data, image.size);
++	/* El blob _dram va en SCP 0x80000. Pisa la zona de la imagen principal que
++	 * corresponde a ese rango (file 0x7f800+), que es todo ceros: ahi viven el
++	 * codigo residente en DRAM y los overlays de magnetometro / luz / proximidad,
++	 * cuyos punteros "data" de __overlay_struct apuntan a 0x800ad..0x85ced.
++	 */
++	if (fwload_dram && dram.data)
++		memcpy((char *)fwload_buf_virt + SCP_DRAM_L1C_OFFSET,
++		       dram.data, dram.size);
++
++	memset(&info, 0, sizeof(info));
++	/* partir de los valores que trae la plantilla (Il1c_con = Dl1c_con = 0x100) */
++	if (loader.size > SCP_REGION_INFO_OFFSET)
++		memcpy(&info, loader.data + SCP_REGION_INFO_OFFSET,
++		       min_t(size_t, sizeof(info), loader.size - SCP_REGION_INFO_OFFSET));
++	info.ap_loader_start	= (u32)fwload_buf_dma;
++	info.ap_loader_size	= loader.size;
++	info.ap_firmware_start	= (u32)fwload_buf_dma + SCP_FW_DRAM_OFFSET;
++	info.ap_firmware_size	= fwsize;
++	info.ap_dram_start	= (u32)fwload_buf_dma + SCP_DRAM_L1C_OFFSET;
++	if (fwload_dram_size)
++		info.ap_dram_size = fwload_dram_size;
++	else if (fwload_dram && dram.data)
++		info.ap_dram_size = dram.size;
++	else
++		info.ap_dram_size = SCP_NO_L1C;
++	info.ap_dram_backup_start = 0;
++	info.struct_size	= sizeof(info);
++
++	/* Il1c_con/Dl1c_con: la plantilla del loader trae 0x100 (= 1 pagina segun la
++	 * formula ((tam>>12)+1)<<8 de la rutina en 0x164 del loader). LK los deja en 0
++	 * cuando no hay l1c.
++	 */
++	if (fwload_l1c == 0 ||
++	    (fwload_l1c < 0 && info.ap_dram_size == SCP_NO_L1C)) {
++		info.Il1c_con = 0;
++		info.Dl1c_con = 0;
++	} else if (fwload_l1c == -2) {
++		u32 v = ((info.ap_dram_size >> 12) + 1) << 8;
++
++		info.Il1c_con = v;
++		info.Dl1c_con = v;
++	} else if (fwload_l1c > 0) {
++		info.Il1c_con = fwload_l1c;
++		info.Dl1c_con = fwload_l1c;
++	}
++	/* fwload_l1c == -1: se queda lo que trajo la plantilla */
++
++	pr_notice("imagen %s: loader 0x%x B, firmware 0x%x B, tcm 0x%x B\n",
++		  fwload_name, loader.size, image.size, scpreg.scp_tcmsize);
++	pr_notice("DRAM 0x%llx..0x%llx (%zu B)\n", (u64)fwload_buf_dma,
++		  (u64)fwload_buf_dma + fwload_buf_size - 1, fwload_buf_size);
++	pr_notice("ap_loader_start=0x%x size=0x%x\n",
++		  info.ap_loader_start, info.ap_loader_size);
++	pr_notice("ap_firmware_start=0x%x size=0x%x\n",
++		  info.ap_firmware_start, info.ap_firmware_size);
++	pr_notice("ap_dram_start=0x%x size=0x%x struct_size=%u\n",
++		  info.ap_dram_start, info.ap_dram_size, info.struct_size);
++	pr_notice("dram blob: %s 0x%x B | Il1c_con=0x%x Dl1c_con=0x%x\n",
++		  (fwload_dram && dram.data) ? "cargado" : "ausente",
++		  dram.data ? dram.size : 0, info.Il1c_con, info.Dl1c_con);
++
++	fwload_set_mpu(fwload_buf_dma, fwload_buf_size);
++
++	if (!release_reset) {
++		fwload_set_msg("ensayo en seco ok: loader 0x%x, fw 0x%x en 0x%x (reset sin soltar)",
++			       loader.size, fwsize, info.ap_firmware_start);
++		pr_notice("%s\n", fwload_msg);
++		ret = 0;
++		goto out_fw;
++	}
++
++	/* A partir de aca tocamos el hardware. */
++	writel(0, scpreg.cfg);			/* mantener el SCP en reset */
++	dsb(SY);
++
++	/* La SRAM ya la encendio scp_fwload_prepare_sram(). No repetirlo: la
++	 * secuencia la apaga un instante y borraria los buferes de IPI. */
++	if (!fwload_no_lk)
++		scp_enable_sram();
++
++	memcpy_to_scp(scpreg.sram, loader.data, loader.size);
++	memcpy_to_scp((void __iomem *)((char __iomem *)scpreg.sram +
++		      SCP_REGION_INFO_OFFSET), &info, sizeof(info));
++	dsb(SY);
++
++	/* Que la ruta de recuperacion del driver pueda rehacer esto sola. */
++	scp_region_info_copy = info;
++	scp_region_info = (struct scp_region_info_st *)
++			  ((char __iomem *)scpreg.sram + SCP_REGION_INFO_OFFSET);
++	scp_loader_base_virt = (phys_addr_t)(size_t)fwload_buf_virt;
++
++	fwload_done = true;
++	pr_notice("soltando el reset del SCP\n");
++	reset_scp(SCP_ALL_ENABLE);
++
++	for (waited = 0; waited < fwload_ready_ms; waited += 20) {
++		if (is_scp_ready(SCP_A_ID))
++			break;
++		msleep(20);
++	}
++
++	if (is_scp_ready(SCP_A_ID)) {
++		fwload_set_msg("SCP listo en %d ms", waited);
++		pr_notice("%s\n", fwload_msg);
++		ret = 0;
++	} else {
++		fwload_set_msg("el SCP no aviso en %u ms (cfg=0x%x)",
++			       fwload_ready_ms, readl(scpreg.cfg));
++		pr_err("%s\n", fwload_msg);
++		ret = -ETIMEDOUT;
++	}
++
++out_fw:
++	release_firmware(fw);
++	return ret;
++}
++
++/* ------------------------------------------------------------------ */
++/* sysfs: /sys/kernel/scp_fwload/                                      */
++/* ------------------------------------------------------------------ */
++
++static ssize_t load_show(struct kobject *kobj, struct kobj_attribute *attr,
++			 char *buf)
++{
++	return scnprintf(buf, PAGE_SIZE,
++		"1 = cargar y arrancar, 2 = ensayo en seco, 3 = parar en reset y rearmar\nestado: %d\n",
++		fwload_done);
++}
++
++static ssize_t load_store(struct kobject *kobj, struct kobj_attribute *attr,
++			  const char *buf, size_t count)
++{
++	unsigned int cmd;
++	int ret;
++
++	if (kstrtouint(buf, 0, &cmd))
++		return -EINVAL;
++	if (cmd < 1 || cmd > 3)
++		return -EINVAL;
++
++	if (!mutex_trylock(&fwload_lock))
++		return -EBUSY;
++
++	/* 3 = dejar el SCP parado en reset y rearmar, para cortar el bucle de
++	 * recuperacion y poder volver a disparar con echo 1.
++	 */
++	if (cmd == 3) {
++		if (scpreg.cfg) {
++			writel(0, scpreg.cfg);
++			dsb(SY);
++		}
++		fwload_done = false;
++		fwload_set_msg("SCP en reset, rearmado");
++		pr_notice("%s\n", fwload_msg);
++		mutex_unlock(&fwload_lock);
++		return count;
++	}
++
++	if (cmd == 1 && fwload_done) {
++		if (is_scp_ready(SCP_A_ID)) {
++			mutex_unlock(&fwload_lock);
++			pr_notice("el firmware ya estaba cargado y el SCP responde\n");
++			return count;
++		}
++		/* Cargado pero caido: lo paramos y reintentamos desde cero. */
++		pr_notice("el SCP no responde: lo dejo en reset y recargo\n");
++		writel(0, scpreg.cfg);
++		dsb(SY);
++		fwload_done = false;
++		scp_fwload_prepare_sram();
++	}
++
++	ret = scp_fwload_do(cmd == 1);
++	mutex_unlock(&fwload_lock);
++
++	return ret ? ret : count;
++}
++
++static ssize_t status_show(struct kobject *kobj, struct kobj_attribute *attr,
++			   char *buf)
++{
++	return scnprintf(buf, PAGE_SIZE,
++		"mensaje:    %s\n"
++		"cargado:    %d\n"
++		"lk_cargo:   %d\n"
++		"probe:      %d\n"
++		"scp_enable: %u\n"
++		"tcm:        0x%x (dts 0x%x)\n"
++		"dram:       0x%llx + 0x%zx\n"
++		"firmware:   %s\n",
++		fwload_msg, fwload_done, scp_fwload_lk_loaded(),
++		!!scp_fwload_pdev, scp_enable[SCP_A_ID],
++		scpreg.total_tcmsize, scpreg.scp_tcmsize,
++		(u64)fwload_buf_dma, fwload_buf_size, fwload_name);
++}
++
++static struct kobj_attribute fwload_load_attr =
++	__ATTR(load, 0644, load_show, load_store);
++static struct kobj_attribute fwload_status_attr =
++	__ATTR(status, 0444, status_show, NULL);
++
++static struct attribute *fwload_attrs[] = {
++	&fwload_load_attr.attr,
++	&fwload_status_attr.attr,
++	NULL,
++};
++
++static const struct attribute_group fwload_group = {
++	.attrs = fwload_attrs,
++};
++
++static struct kobject *fwload_kobj;
++
++static int __init scp_fwload_init(void)
++{
++	int ret;
++
++	fwload_kobj = kobject_create_and_add("scp_fwload", kernel_kobj);
++	if (!fwload_kobj)
++		return -ENOMEM;
++
++	ret = sysfs_create_group(fwload_kobj, &fwload_group);
++	if (ret) {
++		kobject_put(fwload_kobj);
++		fwload_kobj = NULL;
++		return ret;
++	}
++
++	if (fwload_no_lk && scp_fwload_pdev)
++		fwload_alloc_buf(SCP_BUF_PREALLOC);
++
++	pr_notice("listo: /sys/kernel/scp_fwload/{load,status}\n");
++	return 0;
++}
++late_initcall(scp_fwload_init);
++
++MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("Carga del firmware del SCP cuando el bootloader no lo hizo");
+diff --git a/drivers/misc/mediatek/scp/cm4/scp_helper.h b/drivers/misc/mediatek/scp/cm4/scp_helper.h
+index 6d007a78f..761720f03 100644
+--- a/drivers/misc/mediatek/scp/cm4/scp_helper.h
++++ b/drivers/misc/mediatek/scp/cm4/scp_helper.h
+@@ -165,6 +165,12 @@ extern unsigned int scp_reset_by_cmd;
+ extern struct scp_region_info_st scp_region_info_copy;
+ extern struct scp_region_info_st *scp_region_info;
+ extern void __iomem *scp_l1c_start_virt;
++
++/* scp_fwload.c: carga del firmware cuando el bootloader no lo hizo */
++extern unsigned int scp_enable[SCP_CORE_TOTAL];
++extern struct platform_device *scp_fwload_pdev;
++extern bool scp_fwload_boot_allowed(void);
++extern void scp_fwload_prepare_sram(void);
+ #endif
+ 
+ __attribute__((weak))
+diff --git a/drivers/misc/mediatek/scp/cm4/v01/scp_helper.c b/drivers/misc/mediatek/scp/cm4/v01/scp_helper.c
+index d7d39bf0f..5329d4f26 100644
+--- a/drivers/misc/mediatek/scp/cm4/v01/scp_helper.c
++++ b/drivers/misc/mediatek/scp/cm4/v01/scp_helper.c
+@@ -616,14 +616,14 @@ int reset_scp(int reset)
+ 		pr_debug("[SCP] %s: timeout = %d\n", __func__, timeout);
+ 	}
+ 
+-	if (scp_enable[SCP_A_ID]) {
++	if (scp_enable[SCP_A_ID] && scp_fwload_boot_allowed()) {
+ 		writel(1, scp_reset_reg);  /* release reset */
+ 		dsb(SY);
+ 
+ #if SCP_BOOT_TIME_OUT_MONITOR
+-		scp_ready_timer[SCP_A_ID].tl.expires =
+-			jiffies + SCP_READY_TIMEOUT;
+-		add_timer(&(scp_ready_timer[SCP_A_ID].tl));
++		/* mod_timer y no add_timer: al recargar puede seguir armado (BUG_ON) */
++		mod_timer(&(scp_ready_timer[SCP_A_ID].tl),
++			  jiffies + SCP_READY_TIMEOUT);
+ #endif
+ 	}
+ 
+@@ -1841,6 +1841,9 @@ static int scp_device_probe(struct platform_device *pdev)
+ 		pr_err("[SCP] feature maps: <%d  %d>\n", f_idx, f_mcps);
+ 	}
+ 
++	/* para scp_fwload.c: request_firmware() y dma_alloc_coherent() */
++	scp_fwload_pdev = pdev;
++
+ 	/*scp core 1*/
+ 	of_property_read_string(pdev->dev.of_node, "core_1", &core_status);
+ 	if (strcmp(core_status, "enable") != 0)
+@@ -1975,6 +1978,8 @@ static int __init scp_init(void)
+ 		pr_err("[SCP] scp disabled!!\n");
+ 		goto err_2;
+ 	}
++	/* si LK no lo cargo, la TCM esta apagada y con basura */
++	scp_fwload_prepare_sram();
+ 	/* scp platform initialise */
+ 	scp_region_info_init();
+ 	pr_debug("[SCP] platform init\n");
+diff --git a/drivers/misc/mediatek/video/mt6765/videox/mtkfb.c b/drivers/misc/mediatek/video/mt6765/videox/mtkfb.c
+index 333c07976..48eae363b 100644
+--- a/drivers/misc/mediatek/video/mt6765/videox/mtkfb.c
++++ b/drivers/misc/mediatek/video/mt6765/videox/mtkfb.c
+@@ -8,6 +8,7 @@
+ #include <linux/mm.h>
+ #include <linux/init.h>
+ #include <linux/fb.h>
++#include <drm/drm_fourcc.h>
+ #include <linux/delay.h>
+ #include <linux/device.h>
+ #include <linux/platform_device.h>
+@@ -630,6 +631,144 @@ static int mtkfb_pan_display_impl(struct fb_var_screeninfo *var,
+ }
+ 
+ 
++/* Copy a DRM XRGB8888 buffer into the mtkfb scanout buffer and trigger it. */
++int mtkfb_drm_flush(void *src, u32 pitch, u32 fmt)
++{
++	static u32 rowbuf[800];
++	static DEFINE_MUTEX(flush_lock);
++	struct fb_info *info = mtkfb_fbi;
++	unsigned int x, y, row_bytes;
++	const u32 *srow;
++	char __iomem *dst;
++	int ret;
++
++	if (!info || !src || fmt != DRM_FORMAT_XRGB8888 ||
++	    info->var.xres != 800 || info->var.yres != 1340 ||
++	    info->var.bits_per_pixel != 32)
++		return -EINVAL;
++	row_bytes = info->var.xres * 4;
++	if (pitch < row_bytes || info->fix.line_length < row_bytes)
++		return -EINVAL;
++	mutex_lock(&flush_lock);
++	dst = (char __iomem *)info->screen_base +
++	      info->var.yoffset * info->fix.line_length;
++	for (y = 0; y < info->var.yres; y++) {
++		srow = (const u32 *)((const u8 *)src + y * pitch);
++		/* DRM XRGB8888 (B,G,R,X in memory) -> mtkfb R,G,B,X: swap R/B. */
++		for (x = 0; x < 800; x++) {
++			u32 v = srow[x];
++			rowbuf[x] = 0xff000000 | ((v & 0xff) << 16) |
++				    (v & 0xff00) | ((v >> 16) & 0xff);
++		}
++		memcpy_toio(dst + y * info->fix.line_length, rowbuf, row_bytes);
++	}
++	ret = mtkfb_pan_display_impl(&info->var, info);
++	mutex_unlock(&flush_lock);
++	return ret;
++}
++
++
++/*
++ * Zero-copy scanout for t220-simpledrm: the DRM buffer pages are mapped in the
++ * display IOMMU (M4U) and the overlay engine reads them directly as BGRX.
++ */
++extern int primary_display_wait_vsync_bounded(void);
++static struct m4u_client_t *t220_m4u_client;
++static DEFINE_MUTEX(t220_show_lock);
++static u32 t220_shown_mva;
++
++int mtkfb_drm_map(void *va, size_t size, u32 *mva)
++{
++	unsigned int out = 0;
++	int ret;
++
++	*mva = 0;
++	if (!disp_helper_get_option(DISP_OPT_USE_M4U))
++		return -ENODEV;
++	mutex_lock(&t220_show_lock);
++	if (!t220_m4u_client) {
++		struct m4u_client_t *c = m4u_create_client();
++
++		if (IS_ERR_OR_NULL(c)) {
++			mutex_unlock(&t220_show_lock);
++			return -ENOMEM;
++		}
++		t220_m4u_client = c;
++	}
++	mutex_unlock(&t220_show_lock);
++	ret = m4u_alloc_mva(t220_m4u_client, DISP_M4U_PORT_DISP_OVL0,
++		(unsigned long)va, NULL, size,
++		M4U_PROT_READ | M4U_PROT_WRITE, 0, &out);
++	if (ret || !out)
++		return ret ? ret : -ENOMEM;
++	*mva = out;
++	return 0;
++}
++
++void mtkfb_drm_clean(void *va, size_t size)
++{
++	__dma_map_area(va, size, DMA_TO_DEVICE);
++}
++
++int mtkfb_drm_show(u32 mva, u32 offset, u32 pitch, bool wait)
++{
++	struct disp_session_input_config *si;
++	struct disp_input_config *in;
++	int ret;
++
++	if (!mva || no_update || (pitch & 127))
++		return -EINVAL;
++	si = kzalloc(sizeof(*si), GFP_KERNEL);
++	if (!si)
++		return -ENOMEM;
++	in = &si->config[0];
++	in->layer_id = primary_display_get_option("FB_LAYER");
++	in->layer_enable = 1;
++	in->src_phy_addr = (void *)(unsigned long)(mva + offset);
++	in->src_width = in->tgt_width = 800;
++	in->src_height = in->tgt_height = 1340;
++	in->src_fmt = DISP_FORMAT_BGRX8888;
++	in->src_pitch = pitch / 4;
++	in->alpha = 0xFF;
++	in->next_buff_idx = -1;
++	in->ext_sel_layer = -1;
++	si->config_layer_num = 1;
++	si->setter = SESSION_USER_PANDISP;
++	if (!is_DAL_Enabled()) {
++		si->config[1].layer_id =
++			primary_display_get_option("ASSERT_LAYER");
++		si->config[1].next_buff_idx = -1;
++		si->config_layer_num++;
++	}
++	mutex_lock(&t220_show_lock);
++	ret = primary_display_config_input_multiple(si);
++	if (!ret) {
++		primary_display_trigger(TRUE, NULL, 0);
++		t220_shown_mva = mva;
++		if (wait)
++			primary_display_wait_vsync_bounded();
++	}
++	mutex_unlock(&t220_show_lock);
++	kfree(si);
++	return ret;
++}
++
++/* Must run before the pages are freed: the engine keeps reading the last buffer. */
++void mtkfb_drm_unmap(void *va, u32 mva, u32 pitch)
++{
++	if (!mva)
++		return;
++	if (READ_ONCE(t220_shown_mva) == mva) {
++		mtkfb_drm_flush(va, pitch, DRM_FORMAT_XRGB8888);
++		primary_display_wait_vsync_bounded();
++		primary_display_wait_vsync_bounded();
++		WRITE_ONCE(t220_shown_mva, 0);
++	}
++	m4u_dealloc_mva(t220_m4u_client, DISP_M4U_PORT_DISP_OVL0, mva);
++}
++EXPORT_SYMBOL_GPL(mtkfb_drm_flush);
++
++
+ /* Set fb_info.fix fields and also updates fbdev.
+  * When calling this fb_info.var must be set up already.
+  */
+@@ -1753,6 +1892,29 @@ static int mtkfb_pan_display_proxy(struct fb_var_screeninfo *var,
+ 	return mtkfb_pan_display_impl(var, info);
+ }
+ 
++/* postmarketOS: sin fb_setcolreg el pseudo_palette queda en cero y
++ * fbcon dibuja el texto negro sobre negro. Llenamos la paleta truecolor. */
++static int mtkfb_setcolreg(unsigned int regno, unsigned int red,
++	unsigned int green, unsigned int blue, unsigned int transp,
++	struct fb_info *info)
++{
++	u32 *pal = info->pseudo_palette;
++	u32 v;
++
++	if (regno >= 16 || !pal)
++		return 1;
++	red >>= 16 - info->var.red.length;
++	green >>= 16 - info->var.green.length;
++	blue >>= 16 - info->var.blue.length;
++	v = (red << info->var.red.offset) |
++	    (green << info->var.green.offset) |
++	    (blue << info->var.blue.offset);
++	if (info->var.transp.length)
++		v |= ((1U << info->var.transp.length) - 1) << info->var.transp.offset;
++	pal[regno] = v;
++	return 0;
++}
++
+ /* Callback table for the frame buffer framework. Some of these pointers
+  * will be changed according to the current setting of fb_info->accel_flags.
+  */
+@@ -1761,6 +1923,7 @@ static struct fb_ops mtkfb_ops = {
+ 	.fb_open = mtkfb_open,
+ 	.fb_release = mtkfb_release,
+ 	.fb_pan_display = mtkfb_pan_display_proxy,
++	.fb_setcolreg = mtkfb_setcolreg,
+ 	.fb_fillrect = cfb_fillrect,
+ 	.fb_copyarea = cfb_copyarea,
+ 	.fb_imageblit = cfb_imageblit,
+diff --git a/drivers/misc/mediatek/video/mt6765/videox/primary_display.c b/drivers/misc/mediatek/video/mt6765/videox/primary_display.c
+index 7c8200b56..38e7d0b73 100644
+--- a/drivers/misc/mediatek/video/mt6765/videox/primary_display.c
++++ b/drivers/misc/mediatek/video/mt6765/videox/primary_display.c
+@@ -4523,6 +4523,14 @@ int primary_display_release_fence_fake(void)
+ 	return 0;
+ }
+ 
++/* t220-simpledrm: wait for the next vsync, never longer than 50 ms */
++int primary_display_wait_vsync_bounded(void)
++{
++	primary_display_idlemgr_kick(__func__, 1);
++	return dpmgr_wait_event_timeout(pgc->dpmgr_handle,
++		DISP_PATH_EVENT_IF_VSYNC, HZ / 20);
++}
++
+ int primary_display_wait_for_vsync(void *config)
+ {
+ 	struct disp_session_vsync_config *c =
+diff --git a/drivers/usb/gadget/function/u_ether.c b/drivers/usb/gadget/function/u_ether.c
+index b9b4673b8..666976947 100644
+--- a/drivers/usb/gadget/function/u_ether.c
++++ b/drivers/usb/gadget/function/u_ether.c
+@@ -690,10 +690,7 @@ static netdev_tx_t eth_start_xmit(struct sk_buff *skb,
+ 	static DEFINE_RATELIMIT_STATE(ratelimit1, 1 * HZ, 2);
+ 	static DEFINE_RATELIMIT_STATE(ratelimit2, 1 * HZ, 2);
+ 
+-	if (!skb)
+-		return -EINVAL;
+-
+-	pinfo = skb_shinfo(skb);
++	/* skb == NULL is the NCM timer asking to flush a partial NTB */
+ 
+ 	spin_lock_irqsave(&dev->lock, flags);
+ 	if (dev->port_usb) {
+@@ -737,10 +734,10 @@ static netdev_tx_t eth_start_xmit(struct sk_buff *skb,
+ 		skb = dev->wrap(dev->port_usb, skb);
+ 	spin_unlock_irqrestore(&dev->lock, flags);
+ 	if (!skb) {
+-		if (!dev->port_usb->supports_multi_frame)
+-			dev->net->stats.tx_dropped++;
++		/* multi-frame (NCM) consumed it, or there was nothing to flush */
+ 		return NETDEV_TX_OK;
+ 	}
++	pinfo = skb_shinfo(skb);
+ 	spin_lock_irqsave(&dev->req_lock, flags);
+ 	if (multi_pkt_xfer && !dev->tx_req_bufsize) {
+ 		retval = alloc_tx_buffer(dev);
+diff --git a/fs/open.c b/fs/open.c
+index 2daa5b127..490c92d04 100644
+--- a/fs/open.c
++++ b/fs/open.c
+@@ -354,10 +354,11 @@ SYSCALL_DEFINE4(fallocate, int, fd, int, mode, loff_t, offset, loff_t, len)
+  * We do this by temporarily clearing all FS-related capabilities and
+  * switching the fsuid/fsgid around to the real ones.
+  */
+-long do_faccessat(int dfd, const char __user *filename, int mode)
++static long __do_faccessat(int dfd, const char __user *filename, int mode,
++			   int flags)
+ {
+-	const struct cred *old_cred;
+-	struct cred *override_cred;
++	const struct cred *old_cred = NULL;
++	struct cred *override_cred = NULL;
+ 	struct path path;
+ 	struct inode *inode;
+ 	struct vfsmount *mnt;
+@@ -367,6 +368,16 @@ long do_faccessat(int dfd, const char __user *filename, int mode)
+ 	if (mode & ~S_IRWXO)	/* where's F_OK, X_OK, W_OK, R_OK? */
+ 		return -EINVAL;
+ 
++	if (flags & ~(AT_EACCESS | AT_SYMLINK_NOFOLLOW | AT_EMPTY_PATH))
++		return -EINVAL;
++	if (flags & AT_SYMLINK_NOFOLLOW)
++		lookup_flags &= ~LOOKUP_FOLLOW;
++	if (flags & AT_EMPTY_PATH)
++		lookup_flags |= LOOKUP_EMPTY;
++
++	if (flags & AT_EACCESS)
++		goto retry;
++
+ 	override_cred = prepare_creds();
+ 	if (!override_cred)
+ 		return -ENOMEM;
+@@ -446,11 +457,24 @@ long do_faccessat(int dfd, const char __user *filename, int mode)
+ 		goto retry;
+ 	}
+ out:
+-	revert_creds(old_cred);
+-	put_cred(override_cred);
++	if (override_cred) {
++		revert_creds(old_cred);
++		put_cred(override_cred);
++	}
+ 	return res;
+ }
+ 
++long do_faccessat(int dfd, const char __user *filename, int mode)
++{
++	return __do_faccessat(dfd, filename, mode, 0);
++}
++
++SYSCALL_DEFINE4(faccessat2, int, dfd, const char __user *, filename, int, mode,
++		int, flags)
++{
++	return __do_faccessat(dfd, filename, mode, flags);
++}
++
+ SYSCALL_DEFINE3(faccessat, int, dfd, const char __user *, filename, int, mode)
+ {
+ 	return do_faccessat(dfd, filename, mode);
+diff --git a/fs/proc/root.c b/fs/proc/root.c
+index f672dbac6..bd95cc6bd 100644
+--- a/fs/proc/root.c
++++ b/fs/proc/root.c
+@@ -121,7 +121,9 @@ static struct dentry *proc_mount(struct file_system_type *fs_type,
+ 			return ERR_PTR(-EPERM);
+ 	}
+ 
+-	sb = sget(fs_type, proc_test_super, proc_set_super, flags, ns);
++	/* el sb es del user_ns del pid_ns; con sget() un contenedor sin root recibe -EBUSY */
++	sb = sget_userns(fs_type, proc_test_super, proc_set_super, flags,
++			 ns->user_ns, ns);
+ 	if (IS_ERR(sb))
+ 		return ERR_CAST(sb);
+ 
+diff --git a/fs/stat.c b/fs/stat.c
+index 376543199..4a9efde9b 100644
+--- a/fs/stat.c
++++ b/fs/stat.c
+@@ -21,6 +21,8 @@
+ #include <linux/uaccess.h>
+ #include <asm/unistd.h>
+ 
++#include "mount.h"
++
+ /**
+  * generic_fillattr - Fill in the basic attributes from the inode struct
+  * @inode: Inode to use as the source
+@@ -163,8 +165,8 @@ EXPORT_SYMBOL(vfs_statx_fd);
+  *
+  * 0 will be returned on success, and a -ve error code if unsuccessful.
+  */
+-int vfs_statx(int dfd, const char __user *filename, int flags,
+-	      struct kstat *stat, u32 request_mask)
++static int do_vfs_statx(int dfd, const char __user *filename, int flags,
++			struct kstat *stat, u32 request_mask, u64 *mnt_id)
+ {
+ 	struct path path;
+ 	int error = -EINVAL;
+@@ -187,6 +189,8 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
+ 		goto out;
+ 
+ 	error = vfs_getattr(&path, stat, request_mask, flags);
++	if (mnt_id)
++		*mnt_id = real_mount(path.mnt)->mnt_id;
+ 	path_put(&path);
+ 	if (retry_estale(error, lookup_flags)) {
+ 		lookup_flags |= LOOKUP_REVAL;
+@@ -195,6 +199,12 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
+ out:
+ 	return error;
+ }
++
++int vfs_statx(int dfd, const char __user *filename, int flags,
++	      struct kstat *stat, u32 request_mask)
++{
++	return do_vfs_statx(dfd, filename, flags, stat, request_mask, NULL);
++}
+ EXPORT_SYMBOL(vfs_statx);
+ 
+ 
+@@ -518,13 +528,15 @@ SYSCALL_DEFINE4(fstatat64, int, dfd, const char __user *, filename,
+ #endif /* __ARCH_WANT_STAT64 || __ARCH_WANT_COMPAT_STAT64 */
+ 
+ static noinline_for_stack int
+-cp_statx(const struct kstat *stat, struct statx __user *buffer)
++cp_statx(const struct kstat *stat, u64 mnt_id, struct statx __user *buffer)
+ {
+ 	struct statx tmp;
+ 
+ 	memset(&tmp, 0, sizeof(tmp));
+ 
+-	tmp.stx_mask = stat->result_mask;
++	/* mnt_id aparte y no en struct kstat, para no cambiarle el ABI a los modulos */
++	tmp.stx_mask = stat->result_mask | STATX_MNT_ID;
++	tmp.stx_mnt_id = mnt_id;
+ 	tmp.stx_blksize = stat->blksize;
+ 	tmp.stx_attributes = stat->attributes;
+ 	tmp.stx_nlink = stat->nlink;
+@@ -568,6 +580,7 @@ SYSCALL_DEFINE5(statx,
+ 		struct statx __user *, buffer)
+ {
+ 	struct kstat stat;
++	u64 mnt_id = 0;
+ 	int error;
+ 
+ 	if (mask & STATX__RESERVED)
+@@ -575,11 +588,11 @@ SYSCALL_DEFINE5(statx,
+ 	if ((flags & AT_STATX_SYNC_TYPE) == AT_STATX_SYNC_TYPE)
+ 		return -EINVAL;
+ 
+-	error = vfs_statx(dfd, filename, flags, &stat, mask);
++	error = do_vfs_statx(dfd, filename, flags, &stat, mask, &mnt_id);
+ 	if (error)
+ 		return error;
+ 
+-	return cp_statx(&stat, buffer);
++	return cp_statx(&stat, mnt_id, buffer);
+ }
+ 
+ #ifdef CONFIG_COMPAT
+diff --git a/include/linux/blk-crypto.h b/include/linux/blk-crypto.h
+index 13c45efa7..7d26353ec 100644
+--- a/include/linux/blk-crypto.h
++++ b/include/linux/blk-crypto.h
+@@ -30,7 +30,7 @@ int blk_crypto_start_using_mode(enum blk_crypto_mode_num crypto_mode,
+ int blk_crypto_evict_key(struct request_queue *q,
+ 			 const struct blk_crypto_key *key);
+ 
+-inline void blk_crypto_flock(struct keyslot_manager *ksm, unsigned int flags);
++void blk_crypto_flock(struct keyslot_manager *ksm, unsigned int flags);
+ 
+ 
+ #else /* CONFIG_BLK_INLINE_ENCRYPTION */
+@@ -45,7 +45,7 @@ static inline bool blk_crypto_endio(struct bio *bio)
+ 	return true;
+ }
+ 
+-static inline void blk_crypto_flock(struct keyslot_manager *ksm,
++static void blk_crypto_flock(struct keyslot_manager *ksm,
+ 				unsigned int flags) {}
+ 
+ #endif /* CONFIG_BLK_INLINE_ENCRYPTION */
+diff --git a/include/linux/keyslot-manager.h b/include/linux/keyslot-manager.h
+index e247be8a5..631d8e311 100644
+--- a/include/linux/keyslot-manager.h
++++ b/include/linux/keyslot-manager.h
+@@ -98,7 +98,7 @@ int keyslot_manager_derive_raw_secret(struct keyslot_manager *ksm,
+ 				      unsigned int wrapped_key_size,
+ 				      u8 *secret, unsigned int secret_size);
+ 
+-inline void ksm_flock(struct keyslot_manager *ksm, unsigned int flags);
++void ksm_flock(struct keyslot_manager *ksm, unsigned int flags);
+ 
+ #endif /* CONFIG_BLK_INLINE_ENCRYPTION */
+ 
+diff --git a/include/linux/syscalls.h b/include/linux/syscalls.h
+index 895ff567a..adf741d59 100644
+--- a/include/linux/syscalls.h
++++ b/include/linux/syscalls.h
+@@ -411,6 +411,8 @@ asmlinkage long sys_ftruncate64(unsigned int fd, loff_t length);
+ #endif
+ asmlinkage long sys_fallocate(int fd, int mode, loff_t offset, loff_t len);
+ asmlinkage long sys_faccessat(int dfd, const char __user *filename, int mode);
++asmlinkage long sys_faccessat2(int dfd, const char __user *filename, int mode,
++			       int flags);
+ asmlinkage long sys_chdir(const char __user *filename);
+ asmlinkage long sys_fchdir(unsigned int fd);
+ asmlinkage long sys_chroot(const char __user *filename);
+diff --git a/include/uapi/asm-generic/unistd.h b/include/uapi/asm-generic/unistd.h
+index be311b944..720ba1122 100644
+--- a/include/uapi/asm-generic/unistd.h
++++ b/include/uapi/asm-generic/unistd.h
+@@ -740,9 +740,11 @@ __SYSCALL(__NR_rseq, sys_rseq)
+ __SYSCALL(__NR_pidfd_send_signal, sys_pidfd_send_signal)
+ #define __NR_pidfd_open 434
+ __SYSCALL(__NR_pidfd_open, sys_pidfd_open)
++#define __NR_faccessat2 439
++__SYSCALL(__NR_faccessat2, sys_faccessat2)
+ 
+ #undef __NR_syscalls
+-#define __NR_syscalls 435
++#define __NR_syscalls 440
+ 
+ /*
+  * 32 bit systems traditionally used different
+diff --git a/include/uapi/linux/fcntl.h b/include/uapi/linux/fcntl.h
+index a2f8658f1..aff937c98 100644
+--- a/include/uapi/linux/fcntl.h
++++ b/include/uapi/linux/fcntl.h
+@@ -80,6 +80,7 @@
+                                            openat should use the current
+                                            working directory. */
+ #define AT_SYMLINK_NOFOLLOW	0x100   /* Do not follow symbolic links.  */
++#define AT_EACCESS		0x200	/* faccessat2: usar el uid efectivo */
+ #define AT_REMOVEDIR		0x200   /* Remove directory instead of
+                                            unlinking file.  */
+ #define AT_SYMLINK_FOLLOW	0x400   /* Follow symbolic links.  */
+diff --git a/include/uapi/linux/stat.h b/include/uapi/linux/stat.h
+index ad80a5c88..88b1ecf30 100644
+--- a/include/uapi/linux/stat.h
++++ b/include/uapi/linux/stat.h
+@@ -123,7 +123,8 @@ struct statx {
+ 	__u32	stx_dev_major;	/* ID of device containing file [uncond] */
+ 	__u32	stx_dev_minor;
+ 	/* 0x90 */
+-	__u64	__spare2[14];	/* Spare space for future expansion */
++	__u64	stx_mnt_id;
++	__u64	__spare2[13];	/* Spare space for future expansion */
+ 	/* 0x100 */
+ };
+ 
+@@ -148,6 +149,7 @@ struct statx {
+ #define STATX_BLOCKS		0x00000400U	/* Want/got stx_blocks */
+ #define STATX_BASIC_STATS	0x000007ffU	/* The stuff in the normal stat struct */
+ #define STATX_BTIME		0x00000800U	/* Want/got stx_btime */
++#define STATX_MNT_ID		0x00001000U	/* Got stx_mnt_id */
+ #define STATX_ALL		0x00000fffU	/* All currently supported flags */
+ #define STATX__RESERVED		0x80000000U	/* Reserved for future struct statx expansion */
+ 
+diff --git a/kernel/gen_kheaders.sh b/kernel/gen_kheaders.sh
+index 7a54d4d34..7145b1927 100755
+--- a/kernel/gen_kheaders.sh
++++ b/kernel/gen_kheaders.sh
+@@ -8,7 +8,6 @@ sfile="$(readlink -f "$0")"
+ outdir="$(pwd)"
+ tarfile=$1
+ cpio_dir=$outdir/$tarfile.tmp
+-cpio=$KBUILD_SRC/tools/build/cpio
+ 
+ dir_list="
+ include/
+@@ -59,7 +58,7 @@ mkdir $cpio_dir
+ pushd $srctree > /dev/null
+ for f in $dir_list;
+ 	do find "$f" -name "*.h";
+-done | $cpio --quiet -pd $cpio_dir
++done | cpio --quiet -pd $cpio_dir
+ 
+ popd > /dev/null
+ 
+@@ -67,7 +66,7 @@ popd > /dev/null
+ # happen with out of tree builds. Just silence CPIO for now.
+ for f in $dir_list;
+ 	do find "$f" -name "*.h";
+-done | $cpio --quiet -pd $cpio_dir >/dev/null 2>&1
++done | cpio --quiet -pd $cpio_dir >/dev/null 2>&1
+ 
+ 
+ # Remove comments except SDPX lines
+diff --git a/kernel/sched/sched.h b/kernel/sched/sched.h
+index b2850a728..f957f6c1c 100644
+--- a/kernel/sched/sched.h
++++ b/kernel/sched/sched.h
+@@ -2367,7 +2367,7 @@ static inline void cpufreq_update_util(struct rq *rq, unsigned int flags) {}
+ extern struct mutex uclamp_mutex;
+ 
+ unsigned long uclamp_eff_value(struct task_struct *p, enum uclamp_id clamp_id);
+-inline void uclamp_se_set(struct uclamp_se *uc_se,
++void uclamp_se_set(struct uclamp_se *uc_se,
+ 				 unsigned int value, bool user_defined);
+ void
+ uclamp_update_active_tasks(struct cgroup_subsys_state *css);
+diff --git a/net/bluetooth/af_bluetooth.c b/net/bluetooth/af_bluetooth.c
+index ecda73711..bd88577f8 100644
+--- a/net/bluetooth/af_bluetooth.c
++++ b/net/bluetooth/af_bluetooth.c
+@@ -69,7 +69,8 @@ static const char *const bt_slock_key_strings[BT_MAX_PROTO] = {
+ void bt_sock_reclassify_lock(struct sock *sk, int proto)
+ {
+ 	BUG_ON(!sk);
+-	BUG_ON(!sock_allow_reclassification(sk));
++	if (!sock_allow_reclassification(sk))
++		return;
+ 
+ 	sock_lock_init_class_and_name(sk,
+ 			bt_slock_key_strings[proto], &bt_slock_key[proto],
+diff --git a/sound/soc/mediatek/common_int/mtk-soc-afe-control.c b/sound/soc/mediatek/common_int/mtk-soc-afe-control.c
+index a82703005..44ea6bca4 100644
+--- a/sound/soc/mediatek/common_int/mtk-soc-afe-control.c
++++ b/sound/soc/mediatek/common_int/mtk-soc-afe-control.c
+@@ -4556,167 +4556,71 @@ void mem_blk_spinunlock(enum soc_aud_digital_block mem_blk)
+ 	}
+ }
+ 
++/*
++ * The audio SRAM is device memory: no unaligned accesses. Go through a small
++ * buffer and write whole 32-bit words, which is always possible because a
++ * stereo frame is a multiple of 4 bytes.
++ */
++static int dl_sram_copy(void *to, const void __user *from, unsigned long count)
++{
++	u32 tmp[64];
++
++	while (count) {
++		unsigned long n = min_t(unsigned long, count, sizeof(tmp));
++
++		if (copy_from_user(tmp, from, n))
++			return -EFAULT;
++		if (IS_ALIGNED((unsigned long)to | n, 4))
++			__iowrite32_copy((void __iomem *)to, tmp, n / 4);
++		else
++			memcpy_toio((void __iomem *)to, tmp, n);
++		to += n;
++		from += n;
++		count -= n;
++	}
++	wmb(); /* data visible before the hardware pointer advances */
++	return 0;
++}
++
+ static int mtk_mem_dlblk_copy(struct snd_pcm_substream *substream, int channel,
+ 			      unsigned long pos, void __user *dst,
+ 			      unsigned long count,
+ 			      struct afe_mem_control_t *pMemControl,
+ 			      enum soc_aud_digital_block mem_blk)
+ {
+-	struct afe_block_t *Afe_Block = NULL;
+-	int copy_size = 0, Afe_WriteIdx_tmp;
+-	char *data_w_ptr = (char *)dst;
+-
+-	/* check which memif nned to be write */
+-	Afe_Block = &pMemControl->rBlock;
+-
+-	/* handle for buffer management */
++	struct afe_block_t *Afe_Block = &pMemControl->rBlock;
++	kal_int32 remained;
+ 
+-	/* pr_debug(" WriteIdx=0x%x, ReadIdx=0x%x, DataRemained=0x%x\n",
+-	 * Afe_Block->u4WriteIdx, Afe_Block->u4DMAReadIdx,
+-	 * Afe_Block->u4DataRemained);
++	/*
++	 * Write where ALSA says (pos, in bytes). The vendor code kept its own
++	 * FIFO write index and ignored pos, so snd_pcm_rewind() (every seek in
++	 * PulseAudio) and underruns left it out of sync for good: noise and
++	 * repeated audio.
+ 	 */
+-	if (Afe_Block->u4BufferSize == 0) {
++	if (Afe_Block->u4BufferSize == 0 || !Afe_Block->pucVirtBufAddr) {
+ 		pr_err(" u4BufferSize=0 Error");
+ 		return 0;
+ 	}
++	if (pos >= Afe_Block->u4BufferSize ||
++	    count > Afe_Block->u4BufferSize - pos)
++		return -EINVAL;
+ 
+ 	if (mem_blk == Soc_Aud_Digital_Block_MEM_DL1)
+ 		AudDrv_checkDLISRStatus();
+ 
+-	mem_blk_spinlock(mem_blk);
+-	/* free space of the buffer */
+-	copy_size = Afe_Block->u4BufferSize - Afe_Block->u4DataRemained;
+-	mem_blk_spinunlock(mem_blk);
+-	if (count <= copy_size) {
+-		if (copy_size < 0)
+-			copy_size = 0;
+-		else
+-			copy_size = count;
++	if (dl_sram_copy(Afe_Block->pucVirtBufAddr + pos, dst, count)) {
++		pr_warn_ratelimited("[AudioWarn] Fail copy from user\n");
++		return -EFAULT;
+ 	}
+ 
+-	copy_size = word_size_align(copy_size);
+-
+-	if (copy_size != 0) {
+-		mem_blk_spinlock(mem_blk);
+-		Afe_WriteIdx_tmp = Afe_Block->u4WriteIdx;
+-		mem_blk_spinunlock(mem_blk);
+-
+-		if (Afe_WriteIdx_tmp + copy_size <
+-		    Afe_Block->u4BufferSize) { /* copy once */
+-			if (!access_ok(VERIFY_READ, data_w_ptr, copy_size)) {
+-				pr_warn("0 w_ptr=%p, size=%d Size=%d,left=%d",
+-					data_w_ptr, copy_size,
+-					Afe_Block->u4BufferSize,
+-					Afe_Block->u4DataRemained);
+-			} else {
+-#ifdef AFE_CONTROL_DEBUG_LOG
+-				pr_debug(
+-					"memcpy Idx= %p data_w_ptr = %p copy_size = 0x%x\n",
+-					Afe_Block->pucVirtBufAddr +
+-					Afe_WriteIdx_tmp,
+-					data_w_ptr, copy_size);
+-#endif
+-				if (copy_from_user((Afe_Block->pucVirtBufAddr +
+-						    Afe_WriteIdx_tmp),
+-						   data_w_ptr, copy_size)) {
+-					pr_warn("[AudioWarn] Fail copy from user\n");
+-					return -1;
+-				}
+-			}
+-
+-			mem_blk_spinlock(mem_blk);
+-			Afe_Block->u4DataRemained += copy_size;
+-			Afe_Block->u4WriteIdx = Afe_WriteIdx_tmp + copy_size;
+-			Afe_Block->u4WriteIdx %= Afe_Block->u4BufferSize;
+-			mem_blk_spinunlock(mem_blk);
+-			data_w_ptr += copy_size;
+-			count -= copy_size;
+-#ifdef AFE_CONTROL_DEBUG_LOG
+-			pr_debug("finish1, copy_size:%x, WriteIdx:%x, ReadIdx=%x, Remained:%x, count=%x \r\n",
+-				 copy_size, Afe_Block->u4WriteIdx,
+-				 Afe_Block->u4DMAReadIdx,
+-				 Afe_Block->u4DataRemained,
+-				 (unsigned int)count);
+-#endif
+-		} else { /* copy twice */
+-			kal_uint32 size_1 = 0, size_2 = 0;
+-
+-			size_1 = word_size_align(
+-				(Afe_Block->u4BufferSize - Afe_WriteIdx_tmp));
+-			size_2 = word_size_align((copy_size - size_1));
+-#ifdef AFE_CONTROL_DEBUG_LOG
+-			pr_debug("size_1=0x%x, size_2=0x%x\n", size_1,
+-				 size_2);
+-#endif
+-			if (!access_ok(VERIFY_READ, data_w_ptr, size_1)) {
+-				pr_warn("1 w_ptr=%p, size_1=%d bSize=%d,left=%d",
+-					data_w_ptr, size_1,
+-					Afe_Block->u4BufferSize,
+-					Afe_Block->u4DataRemained);
+-			} else {
+-#ifdef AFE_CONTROL_DEBUG_LOG
+-				pr_debug(
+-					"mcmcpy Idx= %p data_w_ptr = %p size_1 = %x\n",
+-					Afe_Block->pucVirtBufAddr +
+-					Afe_WriteIdx_tmp,
+-					data_w_ptr, size_1);
+-#endif
+-				if ((copy_from_user((Afe_Block->pucVirtBufAddr +
+-						     Afe_WriteIdx_tmp),
+-						    data_w_ptr, size_1))) {
+-					pr_warn(" Fail 1 copy from user");
+-					return -1;
+-				}
+-			}
+-			mem_blk_spinlock(mem_blk);
+-			Afe_Block->u4DataRemained += size_1;
+-			Afe_Block->u4WriteIdx = Afe_WriteIdx_tmp + size_1;
+-			Afe_Block->u4WriteIdx %= Afe_Block->u4BufferSize;
+-			Afe_WriteIdx_tmp = Afe_Block->u4WriteIdx;
+-			mem_blk_spinunlock(mem_blk);
+-
+-			if (!access_ok(VERIFY_READ, data_w_ptr + size_1,
+-				       size_2)) {
+-				pr_warn("2ptr invalid data_w_ptr=%p, size_1=%d, size_2=%d u4BufferSize=%d, u4DataRemained=%d",
+-					data_w_ptr, size_1, size_2,
+-					Afe_Block->u4BufferSize,
+-					Afe_Block->u4DataRemained
+-				       );
+-			} else {
+-#ifdef AFE_CONTROL_DEBUG_LOG
+-				pr_debug(
+-					"mcmcpy Idx= %p data_w_ptr+size_1 = %p size_2 = %x\n",
+-					Afe_Block->pucVirtBufAddr +
+-					Afe_WriteIdx_tmp,
+-					data_w_ptr + size_1, size_2);
+-#endif
+-				if ((copy_from_user((Afe_Block->pucVirtBufAddr +
+-						     Afe_WriteIdx_tmp),
+-						    (data_w_ptr + size_1),
+-						    size_2))) {
+-					pr_warn("AudDrv_write Fail 2  copy from user");
+-					return -1;
+-				}
+-			}
+-			mem_blk_spinlock(mem_blk);
+-			Afe_Block->u4DataRemained += size_2;
+-			Afe_Block->u4WriteIdx = Afe_WriteIdx_tmp + size_2;
+-			Afe_Block->u4WriteIdx %= Afe_Block->u4BufferSize;
+-			mem_blk_spinunlock(mem_blk);
+-
+-			count -= copy_size;
+-			data_w_ptr += copy_size;
+-#ifdef AFE_CONTROL_DEBUG_LOG
+-			pr_debug("finish2, copy size:%x, WriteIdx:%x,ReadIdx=%x DataRemained:%x \r\n",
+-				 copy_size, Afe_Block->u4WriteIdx,
+-				 Afe_Block->u4DMAReadIdx,
+-				 Afe_Block->u4DataRemained);
+-#endif
+-		}
+-	}
+-#ifdef AFE_CONTROL_DEBUG_LOG
+-	pr_debug("pcm_copy return\n");
+-#endif
++	mem_blk_spinlock(mem_blk);
++	Afe_Block->u4WriteIdx = (pos + count) % Afe_Block->u4BufferSize;
++	remained = Afe_Block->u4DataRemained;
++	if (remained < 0)
++		remained = 0;
++	Afe_Block->u4DataRemained =
++		min_t(kal_int32, remained + count, Afe_Block->u4BufferSize);
++	mem_blk_spinunlock(mem_blk);
+ 	return 0;
+ }
+ 
+diff --git a/sound/soc/mediatek/common_int/mtk-soc-pcm-dl1-i2s0Dl1.c b/sound/soc/mediatek/common_int/mtk-soc-pcm-dl1-i2s0Dl1.c
+index b892e2e28..86eea418a 100644
+--- a/sound/soc/mediatek/common_int/mtk-soc-pcm-dl1-i2s0Dl1.c
++++ b/sound/soc/mediatek/common_int/mtk-soc-pcm-dl1-i2s0Dl1.c
+@@ -247,9 +247,10 @@ static const struct snd_kcontrol_new Audio_snd_I2S0dl1_controls[] = {
+ };
+ 
+ static struct snd_pcm_hardware mtk_I2S0dl1_hardware = {
+-	.info = (SNDRV_PCM_INFO_MMAP | SNDRV_PCM_INFO_NO_PERIOD_WAKEUP |
+-		 SNDRV_PCM_INFO_INTERLEAVED | SNDRV_PCM_INFO_RESUME |
+-		 SNDRV_PCM_INFO_MMAP_VALID),
++	/* no MMAP: the buffer is SRAM without struct page, mapping it
++	 * corrupts page 0's refcounts and ends in a panic */
++	.info = (SNDRV_PCM_INFO_NO_PERIOD_WAKEUP |
++		 SNDRV_PCM_INFO_INTERLEAVED | SNDRV_PCM_INFO_RESUME),
+ 	.formats = SND_SOC_ADV_MT_FMTS,
+ 	.rates = SOC_HIGH_USE_RATE,
+ 	.rate_min = SOC_HIGH_USE_RATE_MIN,
+@@ -692,7 +693,11 @@ static int mtk_pcm_I2S0dl1_silence(struct snd_pcm_substream *substream,
+ 				   unsigned long pos,
+ 				   unsigned long bytes)
+ {
+-	return 0; /* do nothing */
++	struct afe_block_t *blk = &pI2S0dl1MemControl->rBlock;
++
++	if (blk->pucVirtBufAddr && pos + bytes <= blk->u4BufferSize)
++		memset_io(blk->pucVirtBufAddr + pos, 0, bytes);
++	return 0;
+ }
+ 
+ static void *dummy_page[2];
+diff --git a/sound/soc/mediatek/common_int/mtk-soc-pcm-dl1.c b/sound/soc/mediatek/common_int/mtk-soc-pcm-dl1.c
+index edcd6b6fc..36f18f08c 100644
+--- a/sound/soc/mediatek/common_int/mtk-soc-pcm-dl1.c
++++ b/sound/soc/mediatek/common_int/mtk-soc-pcm-dl1.c
+@@ -93,7 +93,6 @@ static struct afe_mem_control_t *pMemControl;
+ static unsigned int mPlaybackDramState;
+ static struct snd_dma_buffer *Dl1_Playback_dma_buf;
+ 
+-static DEFINE_SPINLOCK(auddrv_DLCtl_lock);
+ 
+ static struct device *mDev;
+ 
+@@ -351,199 +350,18 @@ static int mtk_pcm_trigger(struct snd_pcm_substream *substream, int cmd)
+ 	return -EINVAL;
+ }
+ 
+-static int mtk_pcm_copy(struct snd_pcm_substream *substream,
+-			int channel,
+-			unsigned long pos,
+-			void __user *buf,
+-			unsigned long bytes)
++static int mtk_pcm_copy(struct snd_pcm_substream *substream, int channel,
++			unsigned long pos, void __user *dst,
++			unsigned long count)
+ {
+-	struct afe_block_t *Afe_Block = NULL;
+-	int copy_size = 0, Afe_WriteIdx_tmp;
+-	unsigned long flags;
+-	/* struct snd_pcm_runtime *runtime = substream->runtime; */
+-	char *data_w_ptr = (char *)buf;
+-
+-	/* get total bytes to copy */
+-	unsigned long count = bytes;
+-
+-#ifdef DL1_DEBUG_LOG
+-		pr_debug("%s(), pos = %lu, count = %lu\n",
+-			 _func__,
+-			 pos,
+-			 count);
+-#endif
+-
+-	/* check which memif nned to be write */
+-	Afe_Block = &pMemControl->rBlock;
+-#ifdef DL1_DEBUG_LOG
+-	pr_debug(
+-		"AudDrv_write WriteIdx=0x%x, ReadIdx=0x%x, DataRemained=0x%x\n",
+-		Afe_Block->u4WriteIdx, Afe_Block->u4DMAReadIdx,
+-		Afe_Block->u4DataRemained);
+-#endif
+-
+-	if (Afe_Block->u4BufferSize == 0) {
+-		pr_err("AudDrv_write: u4BufferSize=0 Error");
+-		return 0;
+-	}
+-
+-	AudDrv_checkDLISRStatus();
+-
+-	spin_lock_irqsave(&auddrv_DLCtl_lock, flags);
+-	copy_size = Afe_Block->u4BufferSize -
+-		    Afe_Block->u4DataRemained; /* free space of the buffer */
+-	spin_unlock_irqrestore(&auddrv_DLCtl_lock, flags);
+-	if (count <= copy_size) {
+-		if (copy_size < 0)
+-			copy_size = 0;
+-		else
+-			copy_size = count;
+-	}
+-
+-	copy_size = word_size_align(copy_size);
+-#ifdef DL1_DEBUG_LOG
+-	pr_debug("copy_size=0x%x, count=0x%x\n", copy_size,
+-		       (unsigned int)count);
+-#endif
+-	if (copy_size != 0) {
+-		spin_lock_irqsave(&auddrv_DLCtl_lock, flags);
+-		Afe_WriteIdx_tmp = Afe_Block->u4WriteIdx;
+-		spin_unlock_irqrestore(&auddrv_DLCtl_lock, flags);
+-
+-		/* copy once */
+-		if (Afe_WriteIdx_tmp + copy_size < Afe_Block->u4BufferSize) {
+-
+-			if (!access_ok(VERIFY_READ, data_w_ptr, copy_size)) {
+-#if defined(DL1_DEBUG_LOG)
+-				pr_debug(
+-					"AudDrv_write 0ptr invalid data_w_ptr=%p, size=%d u4BufferSize=%d, u4DataRemained=%d",
+-					data_w_ptr, copy_size,
+-					Afe_Block->u4BufferSize,
+-					Afe_Block->u4DataRemained);
+-#endif
+-			} else {
+-#ifdef DL1_DEBUG_LOG
+-				pr_debug(
+-					"memcpy VirtBufAddr+Afe_WriteIdx= %p,data_w_ptr = %p copy_size = 0x%x\n",
+-					Afe_Block->pucVirtBufAddr +
+-						Afe_WriteIdx_tmp,
+-					data_w_ptr, copy_size);
+-#endif
+-				if (copy_from_user((Afe_Block->pucVirtBufAddr +
+-						    Afe_WriteIdx_tmp),
+-						   data_w_ptr, copy_size)) {
+-#if defined(DL1_DEBUG_LOG)
+-					pr_debug(
+-						"AudDrv_write Fail copy from user\n");
+-#endif
+-					return -1;
+-				}
+-			}
+-
+-			spin_lock_irqsave(&auddrv_DLCtl_lock, flags);
+-			Afe_Block->u4DataRemained += copy_size;
+-			Afe_Block->u4WriteIdx = Afe_WriteIdx_tmp + copy_size;
+-			Afe_Block->u4WriteIdx %= Afe_Block->u4BufferSize;
+-			spin_unlock_irqrestore(&auddrv_DLCtl_lock, flags);
+-			data_w_ptr += copy_size;
+-			count -= copy_size;
+-#ifdef DL1_DEBUG_LOG
+-			pr_debug(
+-				"AudDrv_write finish1, copy:%x, WriteIdx:%x,ReadIdx=%x,Remained:%x, count=%d \r\n",
+-				copy_size, Afe_Block->u4WriteIdx,
+-				Afe_Block->u4DMAReadIdx,
+-				Afe_Block->u4DataRemained, (int)count);
+-#endif
+-		} else {
+-			/* copy twice */
+-			kal_uint32 size_1 = 0, size_2 = 0;
+-
+-			size_1 = word_size_align(
+-				(Afe_Block->u4BufferSize - Afe_WriteIdx_tmp));
+-			size_2 = word_size_align((copy_size - size_1));
+-#ifdef DL1_DEBUG_LOG
+-			pr_debug("size_1=0x%x, size_2=0x%x\n", size_1,
+-				       size_2);
+-#endif
+-			if (!access_ok(VERIFY_READ, data_w_ptr, size_1)) {
+-				pr_err("AudDrv_write 1ptr invalid data_w_ptr=%p, size_1=%d u4BufferSize=%d, u4DataRemained=%d",
+-				       data_w_ptr, size_1,
+-				       Afe_Block->u4BufferSize,
+-				       Afe_Block->u4DataRemained);
+-			} else {
+-#ifdef DL1_DEBUG_LOG
+-				pr_debug(
+-					"mcmcpy Afe_Block->pucVirtBufAddr+Afe_WriteIdx= %p data_w_ptr = %p size_1 = %x\n",
+-					Afe_Block->pucVirtBufAddr +
+-						Afe_WriteIdx_tmp,
+-					data_w_ptr, size_1);
+-#endif
+-				if ((copy_from_user((Afe_Block->pucVirtBufAddr +
+-						     Afe_WriteIdx_tmp),
+-						    data_w_ptr,
+-						    (unsigned int)size_1))) {
+-#if defined(DL1_DEBUG_LOG)
+-					pr_debug(
+-						"AudDrv_write Fail 1 copy from user");
+-#endif
+-					return -1;
+-				}
+-			}
+-			spin_lock_irqsave(&auddrv_DLCtl_lock, flags);
+-			Afe_Block->u4DataRemained += size_1;
+-			Afe_Block->u4WriteIdx = Afe_WriteIdx_tmp + size_1;
+-			Afe_Block->u4WriteIdx %= Afe_Block->u4BufferSize;
+-			Afe_WriteIdx_tmp = Afe_Block->u4WriteIdx;
+-			spin_unlock_irqrestore(&auddrv_DLCtl_lock, flags);
+-
+-			if (!access_ok(VERIFY_READ, data_w_ptr + size_1,
+-				       size_2)) {
+-#if defined(DL1_DEBUG_LOG)
+-				pr_debug(
+-					"AudDrv_write 2ptr invalid data_w_ptr=%p, size_1=%d, size_2=%d u4BufferSize=%d, u4DataRemained=%d",
+-					data_w_ptr, size_1, size_2,
+-					Afe_Block->u4BufferSize,
+-					Afe_Block->u4DataRemained);
+-#endif
+-			} else {
+-#ifdef DL1_DEBUG_LOG
+-				pr_debug(
+-					"mcmcpy VirtBufAddr+Afe_WriteIdx= %p,data_w_ptr+size_1 = %p size_2 = %x\n",
+-					Afe_Block->pucVirtBufAddr +
+-						Afe_WriteIdx_tmp,
+-					data_w_ptr + size_1,
+-					(unsigned int)size_2);
+-#endif
+-				if ((copy_from_user((Afe_Block->pucVirtBufAddr +
+-						     Afe_WriteIdx_tmp),
+-						    (data_w_ptr + size_1),
+-						    size_2))) {
+-#if defined(DL1_DEBUG_LOG)
+-					pr_debug(
+-						"AudDrv_write Fail 2  copy from user");
+-#endif
+-					return -1;
+-				}
+-			}
+-			spin_lock_irqsave(&auddrv_DLCtl_lock, flags);
+-
+-			Afe_Block->u4DataRemained += size_2;
+-			Afe_Block->u4WriteIdx = Afe_WriteIdx_tmp + size_2;
+-			Afe_Block->u4WriteIdx %= Afe_Block->u4BufferSize;
+-			spin_unlock_irqrestore(&auddrv_DLCtl_lock, flags);
+-			count -= copy_size;
+-			data_w_ptr += copy_size;
+-#ifdef DL1_DEBUG_LOG
+-
+-			pr_debug(
+-				"AudDrv_write finish2, copy size:%x, WriteIdx:%x,ReadIdx=%x DataRemained:%x \r\n",
+-				copy_size, Afe_Block->u4WriteIdx,
+-				Afe_Block->u4DMAReadIdx,
+-				Afe_Block->u4DataRemained);
+-#endif
+-		}
+-	}
+-	return 0;
++	/*
++	 * The vendor copy rounded every write down to 16 bytes and returned
++	 * success, so up to 3 frames were lost each time the application did
++	 * not write a multiple of 4 frames (anything resampled from 44.1 kHz):
++	 * a phase jump about every 20 ms. It also ignored pos.
++	 */
++	return mtk_memblk_copy(substream, channel, pos, dst, count,
++			       pMemControl, Soc_Aud_Digital_Block_MEM_DL1);
+ }
+ 
+ static int mtk_pcm_silence(struct snd_pcm_substream *substream,
+@@ -551,10 +369,11 @@ static int mtk_pcm_silence(struct snd_pcm_substream *substream,
+ 			   unsigned long pos,
+ 			   unsigned long bytes)
+ {
+-#if defined(DL1_DEBUG_LOG)
+-	pr_debug("%s\n", __func__);
+-#endif
+-	return 0; /* do nothing */
++	struct afe_block_t *blk = &pMemControl->rBlock;
++
++	if (blk->pucVirtBufAddr && pos + bytes <= blk->u4BufferSize)
++		memset_io(blk->pucVirtBufAddr + pos, 0, bytes);
++	return 0;
+ }
+ 
+ static void *dummy_page[2];

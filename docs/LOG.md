@@ -2,6 +2,22 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-24: Kernel build and PC preview
+
+- The stock kernel (4.19.325, `gta7lite_defconfig`) built on the first try with Clang 12.0.5.
+- SM-T220 patches 0002 to 0005 applied unchanged. From 0001, the Bluetooth socket, `nl80211.h` and
+  `Makefile` changes were already in this tree. We ported the touchscreen startup fix by hand and
+  left out the `mt65xx_lcm_list.c`, `extract-cert.c` and `mtk_ion` changes, which are not needed.
+- Build failures: an unused lock left by the audio patch; the `mtk_ion` change redefining
+  `ion_phys_addr_t`; and a missing `CONFIG_BACKLIGHT_CLASS_DEVICE`. All fixed.
+- Result: `4.19.325-t225n+` with `wmt_drv`, `wmt_wifi_chrdev`, `wlan_6765_axi` and
+  `bt_drv_connac1x`, the module names the SM-T220 Wi-Fi loader expects. Not started on a tablet.
+- Git on Windows changed the patches' line endings. `fetch-upstream.sh` now prevents that.
+- Alpine's `riff` package is a diff viewer, not the Spotify app. The Spotify app is
+  `dev.diegovsky.Riff` on Flathub, which has an ARM build.
+- Memory in the preview (x86 PC, software drawing): Phosh, keyboard and small services 310 MB,
+  Suwayomi 450 MB, Firefox with four tabs 770 MB. The kernel and system services are not counted.
+
 ## 2026-12-24: Planning
 
 - USB charged but had no data link. Another cable and port did not help; flipping the USB-C

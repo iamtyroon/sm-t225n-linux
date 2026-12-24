@@ -2,7 +2,7 @@
 
 Replacing Android with postmarketOS and Phosh on a tablet nobody was using.
 
-> **Status: planning. Nothing has been flashed yet.** Do not follow the install steps
+> **Status: the kernel builds; nothing has been flashed yet.** Do not follow the install steps
 > expecting a working tablet. Each step in [REPLICATE.md](docs/REPLICATE.md) says whether
 > it has been tried on real hardware.
 
@@ -16,7 +16,7 @@ A light Linux tablet that can do four things:
 | Need | Planned app |
 |---|---|
 | Browse the web | Firefox or Chromium |
-| Spotify (Premium account) | Riff |
+| Spotify (Premium account) | Riff, from Flathub |
 | Read manga with Mihon's extensions | Suwayomi |
 | Sketch with a capacitive stylus | Rnote |
 
@@ -32,6 +32,11 @@ Not goals: calls, texts, cameras, GPS.
 | Graphics acceleration | Not tried | Unfinished; expect slow video and drawing |
 | Cameras, GPS | Not planned | Not working on the SM-T220 |
 | Modem | Not planned | Untested on the SM-T225 |
+
+## See it on a PC first
+
+`preview/run.sh` opens the tablet's interface and apps in a window on Windows (WSL) or Linux.
+See [REPLICATE.md](docs/REPLICATE.md). It cannot show the tablet's real speed or drivers.
 
 ## Where to look
 
@@ -50,4 +55,5 @@ Samsung firmware is not included either; take it from your own tablet.
 
 ## Licence
 
-Original work here is MIT (see [LICENSE](LICENSE)). Kernel patches are GPL-2.0, like the kernel.
+Original work here is MIT (see [LICENSE](LICENSE)). Everything in `kernel/` is GPL-2.0, like the
+kernel. The patch there is mostly the work of the SM-T220 port; see [SOURCES.md](docs/SOURCES.md).

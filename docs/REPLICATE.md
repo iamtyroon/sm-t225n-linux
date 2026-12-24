@@ -41,6 +41,37 @@ On Linux, WSL or Git Bash:
 
 Files land in `upstream/`, which Git ignores. Versions are pinned and downloads are checked.
 
+### Build the kernel (Proven)
+
+Run as root in Alpine Linux 3.25. On Windows, Alpine in WSL works. Needs about 15 GB of space.
+
+```sh
+sh scripts/setup-build-env.sh       # Debian 11 and Clang 12.0.5 in /opt/t225-build
+sh scripts/build-kernel.sh stock    # optional: the unmodified kernel
+sh scripts/build-kernel.sh linux    # patched, with Wi-Fi and Bluetooth modules
+```
+
+Results land in `/opt/t225-build/out/linux`. They have **not been started on a tablet yet**.
+
+### Preview the interface (Proven)
+
+In the same Alpine system, with a graphical session (WSL has one built in):
+
+```sh
+apk add phosh phoc stevia phosh-mobile-settings firefox-esr rnote nautilus \
+  gnome-text-editor gnome-console gnome-calculator gnome-control-center gnome-backgrounds \
+  adwaita-icon-theme mesa-dri-gallium mesa-gl mesa-egl font-noto font-noto-cjk font-noto-arabic \
+  dbus flatpak openjdk21-jre-headless
+sh preview/run.sh
+```
+
+For the Manga icon, put
+[Suwayomi's `.jar`](https://github.com/Suwayomi/Suwayomi-Server/releases) (tested: v2.4.2373) at
+`/opt/suwayomi/Suwayomi-Server.jar`.
+
+On Windows, move the window with **Win + Shift + arrow**. Moving it with a script stops clicks
+from reaching it.
+
 ## 3. Back up (Documented)
 
 Follow [BACKUP.md](BACKUP.md). Do not continue without two matching backups.
