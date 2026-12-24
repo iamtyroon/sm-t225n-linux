@@ -17,5 +17,8 @@ gsettings set org.gnome.desktop.screensaver lock-enabled false
 gsettings set org.gnome.desktop.interface color-scheme prefer-dark
 dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR XDG_DATA_DIRS \
   LIBGL_ALWAYS_SOFTWARE GSK_RENDERER PULSE_SERVER MOZ_ENABLE_WAYLAND
+# Riff waits forever without a login keyring. This password only suits a throwaway preview;
+# on the tablet the keyring must use the real login password.
+printf preview | gnome-keyring-daemon --unlock --components=secrets >/dev/null
 phosh-osk-stevia &
 exec /usr/libexec/phosh --unlocked

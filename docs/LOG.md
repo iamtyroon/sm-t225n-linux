@@ -15,6 +15,8 @@ Newest first. Record failures too; they save the next person time.
 - Git on Windows changed the patches' line endings. `fetch-upstream.sh` now prevents that.
 - Alpine's `riff` package is a diff viewer, not the Spotify app. The Spotify app is
   `dev.diegovsky.Riff` on Flathub, which has an ARM build.
+- Riff hangs on its loading screen unless an unlocked `login` keyring exists. With one it reaches
+  the login page, using about 97 MB. Login and playback not tested. Its Flatpak files take 1.7 GB.
 - Rnote's strokes showed as solid pink blocks with `GSK_RENDERER=cairo`. `gl` fixes it, still
   drawn by the processor. The tablet image needs the same setting.
 - Memory in the preview (x86 PC, software drawing): Phosh, keyboard and small services 310 MB,

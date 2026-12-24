@@ -61,8 +61,17 @@ In the same Alpine system, with a graphical session (WSL has one built in):
 apk add phosh phoc stevia phosh-mobile-settings firefox-esr rnote nautilus \
   gnome-text-editor gnome-console gnome-calculator gnome-control-center gnome-backgrounds \
   adwaita-icon-theme mesa-dri-gallium mesa-gl mesa-egl font-noto font-noto-cjk font-noto-arabic \
-  dbus flatpak openjdk21-jre-headless
+  dbus flatpak gnome-keyring xdg-desktop-portal xdg-desktop-portal-gtk openjdk21-jre-headless
 sh preview/run.sh
+```
+
+On Windows you can double-click `preview/open-preview.cmd` instead (WSL distro named `Alpine`).
+
+For Spotify, after the first run, as the `tablet` user:
+
+```sh
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flathub dev.diegovsky.Riff
 ```
 
 For the Manga icon, put
