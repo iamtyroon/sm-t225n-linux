@@ -76,7 +76,12 @@ flatpak install --user flathub dev.diegovsky.Riff
 
 For the Manga icon, put
 [Suwayomi's `.jar`](https://github.com/Suwayomi/Suwayomi-Server/releases) (tested: v2.4.2373) at
-`/opt/suwayomi/Suwayomi-Server.jar`.
+`/opt/suwayomi/Suwayomi-Server.jar`. It runs Mihon's extensions. To get your sources:
+
+1. Open **Settings > Browse > Extension stores** and add your store's address. Keiyoushi's is
+   `https://github.com/keiyoushi/extensions/raw/repo/index.pb`.
+2. Install sources under **Browse > Extensions**.
+3. To bring your library over, make a backup in Mihon and restore it in Suwayomi's settings.
 
 Controls: drag up from the line at the bottom for home and open apps; tap an app's card to return
 to it; drag the card up to close it; drag down from the top bar for quick settings.

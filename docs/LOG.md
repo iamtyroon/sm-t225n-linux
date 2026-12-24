@@ -2,6 +2,15 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-25: Mihon sources in Suwayomi
+
+- On the PC, Suwayomi v2.4.2373 accepted the Keiyoushi store (1,754 extensions), installed the
+  Pepper&Carrot source and downloaded a chapter. Only that one source was tried.
+- Its built-in browser (CEF) failed to start on Alpine: `no jawt in java.library.path`. Sources behind a
+  Cloudflare check may need it. Suwayomi's issue list also has sources that work in Mihon but not there.
+- Fallback to try: the real Mihon in Waydroid. Our kernel config has binder and binderfs, which it needs,
+  but Android in a container costs memory. Not tried.
+
 ## 2026-12-25: Interface mockup
 
 - Phosh worked, but its gestures were hard to discover: how to go home and close apps was not obvious.
