@@ -1,7 +1,6 @@
 #!/bin/sh
 # Runs inside the preview's own display.
 HERE=$(cd "$(dirname "$0")" && pwd)
-export XDG_DATA_DIRS="$HOME/.local/share/flatpak/exports/share:/usr/local/share:/usr/share"
 
 mkdir -p "$HOME/.local/share/applications" "$HOME/.local/bin"
 rm -f "$HOME/.local/share/applications/manga.desktop" "$HOME/.local/bin/manga" # older previews used Suwayomi

@@ -106,7 +106,7 @@ The image is for the first install and for recovery. Updates happen on the runni
 | What | How |
 |---|---|
 | Apps from Flathub (Komikku, Riff) | `flatpak update` |
-| System, Firefox, Rnote, Phosh | `apk upgrade` |
+| System, Angelfish, Rnote, Phosh | `apk upgrade` |
 | Our interface and settings | Our own package, built on the PC |
 | Kernel | Our own package, built on the PC, written to the boot partition |
 

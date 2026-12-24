@@ -21,6 +21,8 @@ exec su tablet -c "
   export LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=cairo XDG_CURRENT_DESKTOP=Phosh:GNOME XDG_SESSION_TYPE=wayland
   export PULSE_SERVER=${PULSE_SERVER:-} LANG=C.UTF-8
   export IDLE_SECONDS=${IDLE_SECONDS:-120}
+  # set before dbus starts, or Flatpak apps that it launches (Komikku) never open
+  export XDG_DATA_DIRS=/home/tablet/.local/share/flatpak/exports/share:/usr/local/share:/usr/share
   unset DISPLAY
   exec dbus-run-session -- phoc -C $RUN/phoc.ini -E '$HERE/session.sh'
 "

@@ -15,7 +15,7 @@ A light Linux tablet that can do four things:
 
 | Need | Planned app |
 |---|---|
-| Browse the web | Firefox or Chromium |
+| Browse the web | Angelfish |
 | Spotify (Premium account) | Riff, from Flathub |
 | Read and download manga | Komikku (its own sources, not Mihon's) |
 | Sketch with a capacitive stylus | Rnote |

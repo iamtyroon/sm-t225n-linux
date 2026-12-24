@@ -2,6 +2,17 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-25: Lighter browser, full app set, idle clock
+
+- Browser memory on the PC with one Wikipedia page: Angelfish 546 MB, Firefox 859 MB, Firefox with one page
+  process 598 MB, GNOME Web 645 MB, Falkon 539 MB. Badwolf (378 MB) had JavaScript off, so it does not compare.
+  Chose Angelfish: made for touch, blocks ads, and opened YouTube's page and T3 Code's web app.
+- Angelfish still takes about 930 MB on a YouTube page. Video playback was not tested.
+- The preview now has Riff, Komikku, Rnote, T3 Code, clocks, weather, calculator, text editor and terminal.
+- The idle clock is a small GTK program that only runs while it shows (about 60 MB). It does not show music
+  or T3 threads yet, as the mockup does.
+- Komikku's icon did nothing at first: `XDG_DATA_DIRS` was set after D-Bus started. Now set in `run.sh`.
+
 ## 2026-12-25: Komikku instead of a server
 
 - Memory on the PC: Komikku 51.8.0 with an empty library 274 MB, the whole app. Suwayomi after using one

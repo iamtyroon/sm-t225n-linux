@@ -58,10 +58,11 @@ Results land in `/opt/t225-build/out/linux`. They have **not been started on a t
 In the same Alpine system, with a graphical session (WSL has one built in):
 
 ```sh
-apk add phosh phoc stevia phosh-mobile-settings firefox-esr rnote nautilus \
-  gnome-text-editor gnome-console gnome-calculator gnome-control-center gnome-backgrounds \
+apk add phosh phoc stevia phosh-mobile-settings angelfish rnote nautilus \
+  gnome-text-editor gnome-console gnome-calculator gnome-clocks gnome-weather gnome-control-center gnome-backgrounds \
   adwaita-icon-theme mesa-dri-gallium mesa-gl mesa-egl font-noto font-noto-cjk font-noto-arabic \
-  dbus flatpak gnome-keyring xdg-desktop-portal xdg-desktop-portal-gtk openjdk21-jre-headless
+  dbus flatpak gnome-keyring xdg-desktop-portal xdg-desktop-portal-gtk \
+  swayidle gtk4-layer-shell py3-gobject3 py3-cairo font-jetbrains-mono
 sh preview/run.sh
 ```
 
@@ -74,14 +75,8 @@ flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/fl
 flatpak install --user flathub dev.diegovsky.Riff info.febvre.Komikku
 ```
 
-Only if you need Mihon's extensions: for the Manga icon in the app list, put
-[Suwayomi's `.jar`](https://github.com/Suwayomi/Suwayomi-Server/releases) (tested: v2.4.2373) at
-`/opt/suwayomi/Suwayomi-Server.jar`. It runs Mihon's extensions. To get your sources:
-
-1. Open **Settings > Browse > Extension stores** and add your store's address. Keiyoushi's is
-   `https://github.com/keiyoushi/extensions/raw/repo/index.pb`.
-2. Install sources under **Browse > Extensions**.
-3. To bring your library over, make a backup in Mihon and restore it in Suwayomi's settings.
+The idle clock shows after two minutes without a touch. To see it sooner, open **Idle Clock**, or start
+the preview with `IDLE_SECONDS=20 sh preview/run.sh`.
 
 Controls: drag up from the line at the bottom for home and open apps; tap an app's card to return
 to it; drag the card up to close it; drag down from the top bar for quick settings.
