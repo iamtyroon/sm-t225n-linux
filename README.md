@@ -38,6 +38,13 @@ Not goals: calls, texts, cameras, GPS.
 `preview/run.sh` opens the tablet's interface and apps in a window on Windows (WSL) or Linux.
 See [REPLICATE.md](docs/REPLICATE.md). It cannot show the tablet's real speed or drivers.
 
+## Interface mockup
+
+Open `ui/tablet-ui.html` in a browser. It is a clickable design for this tablet's 1340x800 screen,
+built from [omarchy-phone](https://github.com/Expatrocious/omarchy-phone). Its music, manga and
+web content are made up, and its memory figures are estimates. To change it, edit the files in `ui/` and run
+`node build.mjs` there.
+
 ## Where to look
 
 - [PLAN.md](PLAN.md): the stages, and what must pass before moving on
@@ -55,5 +62,6 @@ Samsung firmware is not included either; take it from your own tablet.
 
 ## Licence
 
-Original work here is MIT (see [LICENSE](LICENSE)). Everything in `kernel/` is GPL-2.0, like the
+Original work here is MIT (see [LICENSE](LICENSE)). `ui/` builds on omarchy-phone and Omarchy
+(both MIT); see [ui/NOTICE.md](ui/NOTICE.md). Everything in `kernel/` is GPL-2.0, like the
 kernel. The patch there is mostly the work of the SM-T220 port; see [SOURCES.md](docs/SOURCES.md).

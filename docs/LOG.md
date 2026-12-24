@@ -2,6 +2,13 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-25: Interface mockup
+
+- Phosh worked, but its gestures were hard to discover: how to go home and close apps was not obvious.
+- Built a tablet version of omarchy-phone with labelled Back, Home, Open apps and Close buttons, a
+  memory box that closes apps, and no blur effects, since the tablet draws with its processor.
+- It is a design, not the tablet's interface yet. Its apps are stand-ins for Firefox, Riff and Suwayomi.
+
 ## 2026-12-24: Kernel build and PC preview
 
 - The stock kernel (4.19.325, `gta7lite_defconfig`) built on the first try with Clang 12.0.5.

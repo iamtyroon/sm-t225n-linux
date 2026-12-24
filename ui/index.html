@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Tablet">
+  <meta name="theme-color" content="#1a1b26">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="Tablet UI mockup built from omarchy-phone. Unofficial, not affiliated with Omarchy.">
+  <title>Tablet UI</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preload" href="fonts/jbm-regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/tablet.css">
+</head>
+<body>
+  <div id="phone">
+    <div id="wall" aria-hidden="true"><img id="wall-img" alt="" hidden><div id="wall-logo" hidden></div></div>
+
+    <header id="bar">
+      <div class="bar-l">
+        <button id="bar-menu" type="button" aria-label="Omarchy menu" title="Menu"></button>
+        <button id="bar-clock" type="button" aria-label="Quick settings"></button>
+      </div>
+      <div id="bar-r" role="button" tabindex="0" aria-label="Quick settings"></div>
+    </header>
+
+    <main id="main">
+      <section id="home" aria-label="Home"></section>
+      <section id="desk" aria-label="Open apps"></section>
+    </main>
+
+    <nav id="nav" aria-label="Navigation">
+      <div class="nv">
+        <button id="nav-back" type="button"></button>
+        <button id="nav-home" type="button"></button>
+        <button id="nav-recent" type="button"></button>
+      </div>
+      <div id="dock" aria-label="Apps"></div>
+      <div class="nv">
+        <button id="nav-search" type="button"></button>
+        <button id="nav-all" type="button"></button>
+      </div>
+    </nav>
+    <button id="unfull" type="button"></button>
+
+    <div id="layer"></div>
+    <div id="banner" role="status" aria-live="polite"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <div id="lock" hidden>
+      <div class="lock-top">
+        <div class="lock-ic"></div>
+        <div id="lock-time"></div>
+        <div id="lock-date"></div>
+        <div id="lock-wx"></div>
+      </div>
+      <div id="lock-notifs"></div>
+      <div id="lock-pin"></div>
+      <div class="lock-hint">swipe up to unlock</div>
+    </div>
+    <div id="saver" hidden></div>
+    <div id="torch" hidden><span>tap anywhere to turn the torch off</span></div>
+    <div id="night" aria-hidden="true"></div>
+    <div id="dim" aria-hidden="true"></div>
+    <div id="boot"></div>
+  </div>
+  <noscript>This mockup runs on JavaScript. Please turn it on.</noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

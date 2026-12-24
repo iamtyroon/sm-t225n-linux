@@ -10,8 +10,9 @@ Checked on 2026-12-24. `scripts/fetch-upstream.sh` uses these exact versions.
 | [srnoth/galaxy-tab-a7-lite-lineageos](https://github.com/srnoth/galaxy-tab-a7-lite-lineageos) | Backup and flashing guide | `4fc50c40c2d2da0ead101d969a9d46d1b52c8fa9` | MIT |
 | [ArchFinder/SM-T225-Recoveries](https://github.com/ArchFinder/SM-T225-Recoveries) | Custom recovery | release `OrangeFoxR12v1` | GPL-3.0 |
 | [antonzv1506-art/postmarketos-samsung-gta7lite](https://github.com/antonzv1506-art/postmarketos-samsung-gta7lite) | Test image | release `v0.2-alpha` | None stated |
+| [Expatrocious/omarchy-phone](https://github.com/Expatrocious/omarchy-phone) | Interface mockup in `ui/` | `64f776d271828cf66d86fef11fc9da74a12270f6` | MIT |
 
-The last project states no licence, so its images are linked, not copied here.
+The SM-T225 test image project states no licence, so its images are linked, not copied here.
 
 The SM-T220 patches were written against
 [lowendlibre/kernel_samsung_gta7litewifi](https://codeberg.org/lowendlibre/kernel_samsung_gta7litewifi)
