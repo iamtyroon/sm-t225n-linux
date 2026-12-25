@@ -2,6 +2,21 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-25: The mockup became the interface
+
+- Replaced Phosh with sway and a small GTK shell (`shell/`) that draws the mockup's bars, home cards, search, open
+  apps, quick settings and 23 themes around the real apps. Interface alone: about 0.1 GB, and no processor use when idle.
+- Memory in the preview counts this session's programs against the tablet's 2.7 GB. It leaves out the kernel.
+- Home shows real data: open apps and their memory, the song playing (MPRIS), the last manga (Komikku's database) and
+  the last `.rnote` file. The music and manga cards were only seen empty.
+- Angelfish 26.08.3 crashes when it is sent an address while running. `shell/browse.py` restarts it instead, and is
+  the default for links in other apps.
+- Riff says its Librespot login does not work for most Spotify accounts. The other one, Soloist, needs an extra
+  program. Neither was tried, so Spotify playback is unproven.
+- Startup took 20 seconds until the PC's own PATH was removed: Linux searched every Windows folder for each app.
+- Not done: upright layout, volume and brightness, Wi-Fi picker, lock screen. Squeekboard takes half the screen
+  here; it may differ on the tablet, whose real size it can read.
+
 ## 2026-12-25: Lighter browser, full app set, idle clock
 
 - Browser memory on the PC with one Wikipedia page: Angelfish 546 MB, Firefox 859 MB, Firefox with one page

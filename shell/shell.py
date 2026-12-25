@@ -395,7 +395,7 @@ class Shell(Gtk.Application):
             swatch.set_draw_func(self.swatch, t["colors"])
             on = key == self.look.name
             flow.append(Gtk.FlowBoxChild(child=button(box(swatch, label(t["name"], "b" if on else "", cut=True), *([self.look.line("check", 18, "accent")] if on else []), gap=12), lambda key=key: self.set_theme(key), "qs", tip=t["name"]), focusable=False))
-        self.show(box(label("Themes", "big"), Gtk.ScrolledWindow(child=flow, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER), vertical=True, gap=16), "themes", "sheet")
+        self.show(box(label("Themes", "big"), label("Apps that are already open change after you reopen them.", "muted"), Gtk.ScrolledWindow(child=flow, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER), vertical=True, gap=16), "themes", "sheet")
 
     @staticmethod
     def swatch(_area, cr, w, h, colors):

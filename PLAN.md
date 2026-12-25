@@ -91,7 +91,7 @@ Spotify run together.
 
 ## Stage 7: Finish
 
-- [ ] Custom home screen
+- [x] Custom home screen (proven on a PC, not on the tablet)
 - [ ] Measure battery life and sleep
 - [ ] Update apps, system, interface and kernel on the running tablet without losing files
 - [ ] Start the previous kernel again after a deliberately bad one
@@ -106,7 +106,7 @@ The image is for the first install and for recovery. Updates happen on the runni
 | What | How |
 |---|---|
 | Apps from Flathub (Komikku, Riff) | `flatpak update` |
-| System, Angelfish, Rnote, Phosh | `apk upgrade` |
+| System, Angelfish, Rnote, sway | `apk upgrade` |
 | Our interface and settings | Our own package, built on the PC |
 | Kernel | Our own package, built on the PC, written to the boot partition |
 

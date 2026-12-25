@@ -58,7 +58,7 @@ Results land in `/opt/t225-build/out/linux`. They have **not been started on a t
 In the same Alpine system, with a graphical session (WSL has one built in):
 
 ```sh
-apk add phosh phoc stevia phosh-mobile-settings angelfish rnote nautilus \
+apk add sway squeekboard angelfish plasma-integration breeze-icons rnote nautilus \
   gnome-text-editor gnome-console gnome-calculator gnome-clocks gnome-weather gnome-control-center gnome-backgrounds \
   adwaita-icon-theme mesa-dri-gallium mesa-gl mesa-egl font-noto font-noto-cjk font-noto-arabic \
   dbus flatpak gnome-keyring xdg-desktop-portal xdg-desktop-portal-gtk \
@@ -75,11 +75,10 @@ flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/fl
 flatpak install --user flathub dev.diegovsky.Riff info.febvre.Komikku
 ```
 
-The idle clock shows after two minutes without a touch. To see it sooner, open **Idle Clock**, or start
-the preview with `IDLE_SECONDS=20 sh preview/run.sh`.
+The idle clock shows after two minutes without a touch. To see it sooner, use quick settings (tap the Wi-Fi icon), or
+start the preview with `IDLE_SECONDS=20 sh preview/run.sh`.
 
-Controls: drag up from the line at the bottom for home and open apps; tap an app's card to return
-to it; drag the card up to close it; drag down from the top bar for quick settings.
+Back, Home and Open apps are at the bottom left. Close is at the top right of every app.
 
 On Windows, move the window with **Win + Shift + arrow**. Moving it with a script stops clicks
 from reaching it.
