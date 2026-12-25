@@ -1,0 +1,10 @@
+#!/sbin/openrc-run
+description="Bridge between the Bluetooth chip and BlueZ"
+supervisor=supervise-daemon
+command=/usr/bin/gta7lite-bt
+output_log=/var/log/gta7lite-bt.log
+error_log=/var/log/gta7lite-bt.log
+respawn_delay=5
+respawn_max=3
+depend() { need gta7lite-wmt; before bluetooth; }
+start_pre() { i=0; while [ ! -e /dev/stpbt ] && [ $i -lt 20 ]; do sleep 1; i=$((i+1)); done; [ -e /dev/stpbt ]; }

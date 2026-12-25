@@ -1,0 +1,7 @@
+#!/bin/sh
+rc-update -q add gta7lite-wmt default
+rc-update -q add gta7lite-bt default
+rc-update -q add gta7lite-sound default
+# The charger never stops sending events, so waiting for them all would add two minutes to every start.
+mkdir -p /etc/conf.d; echo 'udev_settle_timeout="5"' > /etc/conf.d/udev-settle
+exit 0

@@ -1,0 +1,4 @@
+[Desktop Entry]
+Name=Tablet
+Exec=tablet-session
+Type=Application

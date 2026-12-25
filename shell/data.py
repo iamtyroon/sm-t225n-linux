@@ -1,5 +1,5 @@
 """What the home cards show: memory, battery, the song playing, the last manga and the last drawing."""
-import os, sqlite3
+import os, re, sqlite3, subprocess
 from pathlib import Path
 from gi.repository import Gio, GLib
 
@@ -15,6 +15,23 @@ def battery():
         except (OSError, ValueError):
             continue
     return None
+
+
+def _number(command, pattern):
+    """The first match in what a command prints, or None if the command is missing or fails."""
+    try:
+        found = re.search(pattern, subprocess.run(command.split(), capture_output=True, text=True, timeout=1).stdout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return int(found[1]) if found else None
+
+
+def volume():
+    return _number("pactl get-sink-volume @DEFAULT_SINK@", r"(\d+)%")
+
+
+def brightness():
+    return _number("brightnessctl -m -c backlight", r"(\d+)%")
 
 
 def online():

@@ -1,0 +1,14 @@
+This kernel has pidfd_open() but not waitid(P_PIDFD), which came later. GLib expects both, so
+programs wait forever for the ones they start. Without pidfd_open() it uses the older way.
+
+--- a/kernel/pid.c
++++ b/kernel/pid.c
+@@ -501,6 +501,8 @@ SYSCALL_DEFINE2(pidfd_open, pid_t, pid, unsigned int, flags)
+ 	int fd, ret;
+ 	struct pid *p;
+ 
++	return -ENOSYS;
++
+ 	if (flags)
+ 		return -EINVAL;
+ 

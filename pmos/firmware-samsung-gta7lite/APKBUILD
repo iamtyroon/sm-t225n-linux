@@ -1,0 +1,19 @@
+# Samsung's and MediaTek's own files. They are not in this repo; scripts/build-image.sh fetches them.
+maintainer="iamtyroon"
+pkgname=firmware-samsung-gta7lite
+pkgver=1
+pkgrel=0
+pkgdesc="Touch, Wi-Fi and Bluetooth firmware for the SM-T225N"
+url="https://github.com/gta7lite/proprietary_vendor_samsung_mt6765-common"
+arch="aarch64"
+license="proprietary"
+options="!check !strip !archcheck !tracedeps"
+source="firmware.tar.gz"
+builddir="$srcdir"
+
+package() {
+	install -Dm644 -t "$pkgdir"/usr/lib/firmware "$srcdir"/firmware/*
+	# the touch driver is built in and asks for its file before the system partition is there
+	mkdir -p "$pkgdir"/usr/share/mkinitfs/files
+	echo "/usr/lib/firmware/Himax_*_firmware.bin" > "$pkgdir"/usr/share/mkinitfs/files/$pkgname.files
+}

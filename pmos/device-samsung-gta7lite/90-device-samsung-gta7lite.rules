@@ -1,0 +1,2 @@
+# Let the person using the tablet change the brightness
+SUBSYSTEM=="backlight", ACTION=="add", RUN+="/bin/chgrp video /sys$devpath/brightness", RUN+="/bin/chmod g+w /sys$devpath/brightness"

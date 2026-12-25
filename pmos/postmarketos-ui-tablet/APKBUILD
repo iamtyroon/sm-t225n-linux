@@ -1,0 +1,36 @@
+# Our interface and the apps it opens. scripts/build-image.sh packs shell/ into shell.tar.gz next to this file.
+maintainer="iamtyroon"
+pkgname=postmarketos-ui-tablet
+pkgver=1
+pkgrel=0
+pkgdesc="Light tablet interface on sway"
+url="https://github.com/iamtyroon/sm-t225n-linux"
+arch="noarch"
+license="MIT"
+# interface; system services; apps
+depends="
+	brightnessctl font-jetbrains-mono gsettings-desktop-schemas gtk4-layer-shell librsvg py3-cairo py3-gobject3 python3
+	squeekboard sway swayidle
+
+	bluez bluez-openrc dbus dbus-openrc elogind elogind-openrc flatpak gnome-keyring networkmanager-openrc
+	polkit-elogind postmarketos-base-ui postmarketos-base-ui-audio-backend-pulseaudio postmarketos-base-ui-networkmanager
+	seatd-openrc tinydm tinydm-openrc xdg-desktop-portal xdg-desktop-portal-gtk
+
+	adwaita-icon-theme angelfish breeze-icons font-noto font-noto-arabic font-noto-cjk gnome-backgrounds gnome-calculator
+	gnome-clocks gnome-console gnome-control-center gnome-text-editor gnome-weather mesa-dri-gallium mesa-egl mesa-gl
+	nautilus plasma-integration rnote
+"
+_pmb_groups="audio input netdev plugdev seat video"
+install="$pkgname.post-install"
+source="shell.tar.gz tablet.desktop"
+builddir="$srcdir"
+options="!check pmb:default-openrc pmb:support-openrc"
+
+package() {
+	mkdir -p "$pkgdir"/usr/share
+	cp -r "$srcdir"/shell "$pkgdir"/usr/share/tablet-shell
+	chmod +x "$pkgdir"/usr/share/tablet-shell/*.sh "$pkgdir"/usr/share/tablet-shell/idle-clock.py
+	install -d "$pkgdir"/usr/bin
+	ln -s ../share/tablet-shell/tablet-session.sh "$pkgdir"/usr/bin/tablet-session
+	install -Dm644 "$srcdir"/tablet.desktop "$pkgdir"/usr/share/wayland-sessions/tablet.desktop
+}

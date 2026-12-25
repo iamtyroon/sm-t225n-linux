@@ -1,0 +1,26 @@
+# bubblewrap 0.12 and later need openat2(), which kernel 4.19 does not have. Flatpak and GTK's picture
+# loading both run it, so this replaces the normal one.
+maintainer="iamtyroon"
+pkgname=bubblewrap-old
+pkgver=0.11.2
+pkgrel=0
+pkgdesc="bubblewrap for kernels without openat2"
+url="https://github.com/containers/bubblewrap"
+arch="aarch64"
+license="LGPL-2.0-or-later"
+depends="bubblewrap"
+makedepends="libcap-dev meson"
+replaces="bubblewrap"
+replaces_priority=100
+source="https://github.com/containers/bubblewrap/releases/download/v$pkgver/bubblewrap-$pkgver.tar.xz"
+builddir="$srcdir/bubblewrap-$pkgver"
+options="!check"
+
+build() {
+	abuild-meson -Dman=disabled -Dtests=false . output
+	meson compile -C output
+}
+
+package() {
+	install -Dm755 output/bwrap "$pkgdir"/usr/bin/bwrap
+}

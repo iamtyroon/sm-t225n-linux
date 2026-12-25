@@ -186,6 +186,9 @@ progressbar progress { background: @accent; }
 .tile label { font-size: 14px; }
 .panel { background: @bg; padding: 18px; border-radius: 0 0 0 8px; }
 .qs { min-height: 64px; padding: 0 16px; background: @card; }
+scale trough { min-height: 8px; border-radius: 4px; background: @hair; }
+scale highlight { background: @accent; border-radius: 4px; }
+scale slider { min-width: 28px; min-height: 28px; border-radius: 14px; background: @bright; }
 .sw { background: @card; border-radius: 8px; padding: 14px; }
 .sw .x { background: @closebg; min-height: 46px; padding: 0 14px; }
 .sw .go { min-height: 190px; min-width: 230px; background: @darker; }

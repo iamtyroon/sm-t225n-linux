@@ -1,0 +1,12 @@
+#!/bin/sh
+# Starts the interface on the tablet after it logs in by itself. The PC preview uses preview/run.sh instead.
+export SHELL_DIR=/usr/share/tablet-shell SHELL_OUTPUT_CONF=/usr/share/tablet-shell/tablet.conf
+# There is no working graphics acceleration, so everything is drawn by the processor.
+export WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=cairo
+export XDG_CURRENT_DESKTOP=sway:GNOME XDG_SESSION_TYPE=wayland QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=kde QT_QUICK_CONTROLS_MOBILE=1
+# set before dbus starts, or Flatpak apps that it launches never open
+export XDG_DATA_DIRS=$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share
+export PATH=$HOME/.local/bin:$PATH
+mkdir -p "$HOME/.config" "$HOME/.local/state"
+[ -e "$HOME/.config/tablet-output.conf" ] || echo '# empty: the normal direction' >"$HOME/.config/tablet-output.conf"
+exec dbus-run-session -- sway -c "$SHELL_DIR/sway.conf" >"$HOME/.local/state/tablet-session.log" 2>&1

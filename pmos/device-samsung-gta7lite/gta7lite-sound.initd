@@ -1,0 +1,9 @@
+#!/sbin/openrc-run
+description="Send sound to the speakers"
+depend() { need localmount; after udev-settle alsa; }
+start() {
+	ebegin "Turning on the speakers"
+	for c in Headset_PGAL_GAIN Headset_PGAR_GAIN; do amixer -q -c0 cset name=$c 8; done # 0 dB; the default overdrives the amplifier
+	for c in Audio_Amp_R_Switch Audio_Amp_L_Switch Ext_Speaker_Amp_Switch; do amixer -q -c0 cset name=$c On; done
+	eend 0
+}

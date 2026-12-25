@@ -2,6 +2,7 @@
 """The tablet's interface: the bars, home screen, search, open apps and quick settings from the mockup in ui/,
 around real apps. Runs inside sway, which places the windows. Each app gets its own workspace; "home" is the empty one."""
 import ctypes, os, signal, subprocess, sys, time
+from pathlib import Path
 
 ctypes.CDLL("libgtk4-layer-shell.so.0")  # must load before GTK
 import gi
@@ -374,8 +375,10 @@ class Shell(Gtk.Application):
                  item("gear", "Settings", lambda: self.open(SMALL[-1])), item("power", "Turn off", self.power)]
         for i, w in enumerate(items):
             grid.attach(w, i % 2, i // 2, 1, 1)
+        if not os.environ.get("PREVIEW"):
+            grid.attach(item("full", "Turn around", self.turn), 0, 2, 1, 1)
         used, total, _ = data.memory([])
-        page = box(label(time.strftime("%A, %B ") + str(time.localtime().tm_mday), "big"), grid, label(f"Memory: {used / 1024:.1f} of {total / 1024:.1f} GB used", "muted"), vertical=True, gap=16, cls="panel")
+        page = box(label(time.strftime("%A, %B ") + str(time.localtime().tm_mday), "big"), *self.sliders(), grid, label(f"Memory: {used / 1024:.1f} of {total / 1024:.1f} GB used", "muted"), vertical=True, gap=16, cls="panel")
         page.set_size_request(540, -1)
         page.set_valign(Gtk.Align.START)
         page.set_halign(Gtk.Align.END)
@@ -383,6 +386,30 @@ class Shell(Gtk.Application):
         away = Gtk.GestureClick()
         away.connect("released", lambda _g, _n, x, y: self.sheet and (x < self.sheet.get_width() - 540 or y > page.get_height()) and self.close_sheet())
         self.sheet.add_controller(away)
+
+    def sliders(self):
+        """Volume and brightness, for whichever of the two this device has."""
+        rows = []
+        for name, value, change in (("Volume", data.volume(), "pactl set-sink-volume @DEFAULT_SINK@ {}%"), ("Brightness", data.brightness(), "brightnessctl -q -c backlight set {}%")):
+            if value is None:
+                continue
+            scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0 if name == "Volume" else 5, 100, 1)  # never fully dark
+            scale.set_value(value)
+            scale.set_hexpand(True)
+            scale.update_property([Gtk.AccessibleProperty.LABEL], [name])
+            scale.connect("value-changed", lambda s, change=change: subprocess.Popen(change.format(int(s.get_value())).split()))
+            text = label(name)
+            text.set_size_request(110, -1)
+            text.set_xalign(0)
+            rows.append(box(text, scale, gap=12))
+        return rows
+
+    def turn(self):
+        """The panel can be held either way up; remember which."""
+        conf = Path.home() / ".config/tablet-output.conf"
+        line = "" if "270" in conf.read_text() else "output * transform 270\n"
+        conf.write_text(line)
+        self.sway.do(line.strip() or "output * transform 90")
 
     def menu(self):
         self.toggle("drawer", self.drawer)

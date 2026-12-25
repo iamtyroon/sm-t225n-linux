@@ -19,11 +19,22 @@ gsettings set org.gnome.desktop.wm.preferences button-layout : # the shell has i
 flatpak override --user --filesystem=xdg-config/gtk-4.0:ro # lets Riff and Komikku use the theme colors
 dbus-update-activation-environment WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR XDG_DATA_DIRS \
   LIBGL_ALWAYS_SOFTWARE GSK_RENDERER PULSE_SERVER QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME QT_QUICK_CONTROLS_MOBILE
-# Riff waits forever without a login keyring. On the tablet, use the real login password instead.
-[ -n "${PREVIEW:-}" ] && printf preview | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+# Riff waits forever without an unlocked keyring. The tablet logs in without a password, so its keyring opens
+# with a random one kept in this file: saved logins are only as safe as the tablet itself.
+key="$HOME/.local/state/keyring-key"
+if [ -n "${PREVIEW:-}" ]; then
+  printf preview | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+else
+  mkdir -p "${key%/*}"
+  [ -s "$key" ] || (umask 077; head -c 32 /dev/urandom | base64 | tr -d '\n' >"$key")
+  gnome-keyring-daemon --unlock --components=secrets <"$key" >/dev/null
+  pulseaudio -n -F /etc/pulse/speakers.pa --daemonize --exit-idle-time=-1
+fi
 export IDLE_CLOCK="$SHELL_DIR/idle-clock.py"
 # Restarts a program whenever it stops, until sway itself is gone.
 keep() { while swaymsg -t get_version >/dev/null 2>&1; do "$@"; echo "$1 stopped, starting it again"; sleep 1; done; }
 keep env GTK_THEME=Adwaita:dark squeekboard &
-keep swayidle -w timeout "${IDLE_SECONDS:-120}" "$IDLE_CLOCK" &
+# after ten minutes the screen goes off
+[ -n "${PREVIEW:-}" ] || set -- timeout 600 'swaymsg "output * power off"' resume 'swaymsg "output * power on"'
+keep swayidle -w timeout "${IDLE_SECONDS:-120}" "$IDLE_CLOCK" "$@" &
 keep env GDK_DEBUG=no-portals python3 "$SHELL_DIR/shell.py"

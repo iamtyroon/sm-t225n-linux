@@ -1,0 +1,16 @@
+#!/sbin/openrc-run
+description="Wi-Fi and Bluetooth chip"
+supervisor=supervise-daemon
+command=/usr/bin/gta7lite-wmt
+command_args=daemon
+output_log=/var/log/gta7lite-wmt.log
+error_log=/var/log/gta7lite-wmt.log
+respawn_delay=3
+respawn_max=3
+depend() { need localmount; after modules udev; before networkmanager; }
+start_pre() {
+	# optional .cfg files are missing: each would wait 60 s, and the driver gives up after 4 s
+	echo 1 > /proc/sys/kernel/firmware_config/ignore_sysfs_fallback
+	echo 1 > /sys/class/firmware/timeout
+}
+start_post() { ( /usr/bin/gta7lite-wmt wifi-on >> /var/log/gta7lite-wmt.log 2>&1 </dev/null & ) ; }
