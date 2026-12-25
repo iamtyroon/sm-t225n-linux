@@ -18,9 +18,10 @@ CHROOT=$PMOS/work/chroot_rootfs_samsung-gta7lite
 pmb() { pmbootstrap --as-root -y -c "$PMOS/pmbootstrap.cfg" -w "$PMOS/work" -p "$PMOS/pmaports" "$@"; }
 
 packages() {
-  apk add --no-progress pmbootstrap git openssh-keygen flatpak
+  apk info -e pmbootstrap git openssh-keygen flatpak >/dev/null || apk add --no-progress pmbootstrap git openssh-keygen flatpak
   [ -d "$PMOS/pmaports" ] || git clone -q --depth 1 -b "$PMAPORTS_BRANCH" https://gitlab.nura.eco/nura/pmaports.git "$PMOS/pmaports"
-  git -C "$PMOS/pmaports" fetch -q --depth 1 origin main:refs/remotes/origin/main # pmbootstrap reads its list of releases there
+  git -C "$PMOS/pmaports" rev-parse -q --verify origin/main >/dev/null ||
+    git -C "$PMOS/pmaports" fetch -q --depth 1 origin main:refs/remotes/origin/main # pmbootstrap reads its list of releases there
   [ "$(git -C "$PMOS/pmaports" rev-parse HEAD)" = "$PMAPORTS_COMMIT" ] || echo "NOTE: pmaports is newer than the version this was tested with"
 
   mkdir -p "$OUT/firmware"
@@ -36,6 +37,7 @@ packages() {
   done
   # while charging, the tablet never stops sending events, and waiting for them all takes two minutes
   sed -i 's/udevadm settle$/udevadm settle --timeout=5/' "$PMOS/pmaports/main/postmarketos-initramfs/init_functions_2nd.sh"
+  sed -i 's/^pkgrel=.*/pkgrel=50/' "$PMOS/pmaports/main/postmarketos-initramfs/APKBUILD" # so ours is newer than the stock one
 
   k=$(mktemp -d)
   cp "$KERNEL/arch/arm64/boot/Image.gz" "$KERNEL/arch/arm64/boot/dts/mediatek/mt6765.dtb" "$KERNEL/include/config/kernel.release" "$k/"
@@ -57,7 +59,7 @@ user = tablet
 hostname = tablet
 extra_packages = nano
 extra_space = 2600
-boot_size = 128
+boot_size = 512
 is_default_channel = False
 locale = en_GB.UTF-8
 timezone = ${TIMEZONE:-GMT}
@@ -72,8 +74,8 @@ EOF
   mkdir -p "$PMOS/work"
   [ -s "$PMOS/work/version" ] || echo "${WORK_VERSION:-9}" >"$PMOS/work/version"
   pmb checksum postmarketos-initramfs $OURS
-  pmb build --arch aarch64 --force $OURS
-  pmb build --arch aarch64 postmarketos-initramfs
+  pmb --no-cross build --arch aarch64 --force $OURS
+  pmb --no-cross build --arch aarch64 postmarketos-initramfs
 }
 
 install() {

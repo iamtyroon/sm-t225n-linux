@@ -1,5 +1,5 @@
 # Samsung's and MediaTek's own files. They are not in this repo; scripts/build-image.sh fetches them.
-maintainer="iamtyroon"
+maintainer="iamtyroon <105237183+iamtyroon@users.noreply.github.com>"
 pkgname=firmware-samsung-gta7lite
 pkgver=1
 pkgrel=0

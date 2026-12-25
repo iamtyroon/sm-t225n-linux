@@ -1,5 +1,5 @@
 # Our interface and the apps it opens. scripts/build-image.sh packs shell/ into shell.tar.gz next to this file.
-maintainer="iamtyroon"
+maintainer="iamtyroon <105237183+iamtyroon@users.noreply.github.com>"
 pkgname=postmarketos-ui-tablet
 pkgver=1
 pkgrel=0

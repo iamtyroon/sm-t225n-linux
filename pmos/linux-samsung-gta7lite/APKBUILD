@@ -1,6 +1,6 @@
 # The kernel itself is built by scripts/build-kernel.sh, because it needs Clang 12 and Python 2.
 # scripts/build-image.sh packs that result into kernel.tar.gz next to this file.
-maintainer="iamtyroon"
+maintainer="iamtyroon <105237183+iamtyroon@users.noreply.github.com>"
 pkgname=linux-samsung-gta7lite
 pkgver=4.19.325
 pkgrel=0
@@ -8,7 +8,7 @@ pkgdesc="Samsung Galaxy Tab A7 Lite LTE (SM-T225N) kernel"
 url="https://github.com/gta7lite/android_kernel_samsung_mt6765"
 arch="aarch64"
 license="GPL-2.0-only"
-options="!check !strip !tracedeps !archcheck pmb:cross-native"
+options="!check !strip !tracedeps !archcheck"
 source="kernel.tar.gz"
 builddir="$srcdir"
 
