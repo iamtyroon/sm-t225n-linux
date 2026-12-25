@@ -18,7 +18,7 @@ CHROOT=$PMOS/work/chroot_rootfs_samsung-gta7lite
 pmb() { pmbootstrap --as-root -y -c "$PMOS/pmbootstrap.cfg" -w "$PMOS/work" -p "$PMOS/pmaports" "$@"; }
 
 packages() {
-  apk info -e pmbootstrap git openssh-keygen flatpak >/dev/null || apk add --no-progress pmbootstrap git openssh-keygen flatpak
+  apk info -e pmbootstrap git openssh-keygen flatpak e2fsprogs >/dev/null || apk add --no-progress pmbootstrap git openssh-keygen flatpak e2fsprogs
   [ -d "$PMOS/pmaports" ] || git clone -q --depth 1 -b "$PMAPORTS_BRANCH" https://gitlab.nura.eco/nura/pmaports.git "$PMOS/pmaports"
   git -C "$PMOS/pmaports" rev-parse -q --verify origin/main >/dev/null ||
     git -C "$PMOS/pmaports" fetch -q --depth 1 origin main:refs/remotes/origin/main # pmbootstrap reads its list of releases there
@@ -93,7 +93,8 @@ finish() {
   img=$PMOS/work/chroot_native/home/pmos/rootfs/samsung-gta7lite.img
   mnt=$(mktemp -d)
   loop=$(losetup -Pf --show "$img")
-  trap 'umount "$mnt" 2>/dev/null; losetup -d "$loop"' EXIT
+  trap 'umount "$mnt" 2>/dev/null || true; losetup -d "$loop"' EXIT
+  e2fsck -fp "${loop}p2" || [ $? -lt 4 ] # an interrupted run may have left it unclean
   mount "${loop}p2" "$mnt"
   share=$mnt/home/tablet/.local/share
   mkdir -p "$share"
@@ -102,10 +103,11 @@ finish() {
   df -h "$mnt" | tail -1
   cp "$CHROOT/boot/boot.img" "$OUT/boot.img"
   umount "$mnt"
-  cp --sparse=always "$img" "$OUT/rootfs.img"
+  e2fsck -fn "${loop}p1" && e2fsck -fn "${loop}p2"
   [ "$(stat -c %s "$OUT/boot.img")" -le 33554432 ] || { echo "boot.img is larger than the boot partition" >&2; exit 1; }
-  (cd "$OUT" && sha256sum boot.img rootfs.img | tee SHA256SUMS)
-  ls -l "$OUT/boot.img" "$OUT/rootfs.img"
+  # the system image is 6 GB, so it stays where it is instead of being copied
+  ln -sf "$img" "$PMOS/rootfs.img"
+  sha256sum "$OUT/boot.img" "$img"
 }
 
 case "${1:-all}" in
