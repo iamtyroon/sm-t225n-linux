@@ -9,7 +9,7 @@ Stages 0 and 1 do not change the tablet.
   (the LTE model). It selects the same Wi-Fi platform (`CONSYS_6765`) and touch driver
   (`HX83102`) as the working SM-T220 port, whose Wi-Fi drivers come from this same tree.
 - **Fixes:** port the patches from `Atomicxam/sm-t220-linux`.
-- **System:** postmarketOS with Phosh.
+- **System:** postmarketOS with sway and our own interface (`shell/`).
 - **Reference:** the unofficial SM-T225 alpha image, used only to prove that this exact
   tablet can boot Linux with working touch.
 
@@ -32,9 +32,9 @@ The alpha's published source archive cannot be used as our base. It contains onl
 - [x] Build the unmodified kernel with `gta7lite_defconfig`
 - [x] Test which SM-T220 patches apply, and port the ones that do not
 - [x] Build the Wi-Fi drivers as modules
-- [x] Preview Phosh and the apps on a PC
+- [x] Preview the interface and apps on a PC
 - [ ] Package the kernel and device for postmarketOS
-- [ ] Build an image with Phosh, Wi-Fi tools and SSH
+- [ ] Build an image with our interface, Wi-Fi tools and SSH
 
 **Gate:** the image builds from a clean checkout, and the Wi-Fi modules match its kernel.
 **Fallback:** use the SM-T220 kernel base and add the LTE model's device tree.

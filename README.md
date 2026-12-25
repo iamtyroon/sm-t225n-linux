@@ -1,6 +1,6 @@
 # Linux on the Samsung Galaxy Tab A7 Lite LTE (SM-T225N)
 
-Replacing Android with postmarketOS and Phosh on a tablet nobody was using.
+Replacing Android with postmarketOS and our own light interface on a tablet nobody was using.
 
 > **Status: the kernel builds; nothing has been flashed yet.** Do not follow the install steps
 > expecting a working tablet. Each step in [REPLICATE.md](docs/REPLICATE.md) says whether
