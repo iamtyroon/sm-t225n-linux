@@ -26,7 +26,7 @@ def mix(a, b, part):
 class Look:
     def __init__(self):
         self.css = Gtk.CssProvider()
-        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.css, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         name = CHOICE.read_text().strip() if CHOICE.exists() else DEFAULT
         self.use(name if name in THEMES else DEFAULT)
 
@@ -56,8 +56,15 @@ class Look:
                               f"ForegroundLink={k['accent']}\nForegroundVisited={k['quiet']}\nForegroundNegative={k['red']}\nForegroundNeutral={k['yellow']}\nForegroundPositive={k['green']}\n"
                               f"DecorationFocus={k['accent']}\nDecorationHover={k['accent']}\n")
         groups = dict(Window=(k["dark"], k["darker"]), View=(k["bg"], k["card"]), Button=(k["card"], k["hair"]), Header=(k["darker"], k["dark"]), Tooltip=(k["card"], k["hair"]), Complementary=(k["darker"], k["dark"]))
+        gtk = Path(GLib.get_user_config_dir()) / "gtk-4.0"
+        gtk.mkdir(parents=True, exist_ok=True)
+        (gtk / "settings.ini").write_text("[Settings]\ngtk-decoration-layout=:\n")  # the shell has its own Close button
+        (gtk / "gtk.css").write_text(":root {" + "".join(f"--{n}: {v};" for n, v in {
+            "accent-bg-color": k["accent"], "accent-fg-color": k["onaccent"], "accent-color": k["accent"], "window-bg-color": k["bg"], "window-fg-color": k["bright"],
+            "view-bg-color": k["dark"], "view-fg-color": k["bright"], "headerbar-bg-color": k["dark"], "headerbar-fg-color": k["bright"], "sidebar-bg-color": k["darker"],
+            "sidebar-fg-color": k["bright"], "card-bg-color": k["card"], "card-fg-color": k["bright"], "popover-bg-color": k["card"], "popover-fg-color": k["bright"], "dialog-bg-color": k["card"], "dialog-fg-color": k["bright"]}.items()) + "}\n")
         text = "".join(f"[Colors:{g}]\n{one(*v)}\n" for g, v in groups.items())
-        text += f"[Colors:Selection]\n{one(k['accent'], k['accent']).replace('ForegroundNormal=' + k['bright'], 'ForegroundNormal=' + k['onaccent'])}\n[General]\nColorScheme=Tablet\n"
+        text += f"[Colors:Selection]\n{one(k['accent'], k['accent']).replace('ForegroundNormal=' + k['bright'], 'ForegroundNormal=' + k['onaccent'])}\n[General]\nColorScheme=Tablet\n[Icons]\nTheme={'breeze-dark' if dark else 'breeze'}\n"
         (Path(GLib.get_user_config_dir()) / "kdeglobals").write_text(text)
 
     def svg(self, text, size):

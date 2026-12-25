@@ -21,11 +21,11 @@ mkdir -p /run/dbus && [ -e /run/dbus/system_bus_socket ] || { dbus-uuidgen --ens
 # The tablet has no working graphics acceleration, so draw with the processor here too.
 exec su tablet -c "
   cd ~
-  export PATH=/usr/local/bin:/usr/bin:/bin # not the PC's own PATH: searching Windows folders is very slow
+  export PATH=/home/tablet/.local/bin:/usr/local/bin:/usr/bin:/bin # not the PC's own PATH: searching Windows folders is very slow
   export PREVIEW=1 SHELL_TOTAL_MB=2757 POWER_OFF='swaymsg exit' IDLE_SECONDS=${IDLE_SECONDS:-120}
   export SHELL_DIR=$RUN/shell SHELL_OUTPUT_CONF=$RUN/output.conf XDG_RUNTIME_DIR=$RUN
   export WLR_BACKENDS=$BACKEND WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=cairo
-  export XDG_CURRENT_DESKTOP=sway:GNOME XDG_SESSION_TYPE=wayland QT_QPA_PLATFORM=wayland QT_QUICK_CONTROLS_MOBILE=1
+  export XDG_CURRENT_DESKTOP=sway:GNOME XDG_SESSION_TYPE=wayland QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=kde QT_QUICK_CONTROLS_MOBILE=1
   export PULSE_SERVER=${PULSE_SERVER:-} LANG=C.UTF-8
   # set before dbus starts, or Flatpak apps that it launches (Komikku) never open
   export XDG_DATA_DIRS=/home/tablet/.local/share/flatpak/exports/share:/usr/local/share:/usr/share

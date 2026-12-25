@@ -25,12 +25,12 @@ class App:
         self.window = (window or desktop).lower()  # what its windows call themselves
 
 
-MAIN = [App("browser", "Browser", "omarchy-browser", "org.kde.angelfish"), App("music", "Music", "music", "dev.diegovsky.Riff", "riff"),
+MAIN = [App("browser", "Browser", "omarchy-browser", "tablet-browser", "org.kde.angelfish"), App("music", "Music", "music", "dev.diegovsky.Riff", "riff"),
         App("manga", "Manga", "manga", "info.febvre.Komikku"), App("sketch", "Sketch", "sketch", "com.github.flxzt.rnote")]
 SMALL = [App("t3", "T3", "t3", "t3"), App("notes", "Notes", "omawrite", "org.gnome.TextEditor"), App("calculator", "Calculator", "omacalc", "org.gnome.Calculator"),
          App("clock", "Clock", "clock", "org.gnome.clocks"), App("weather", "Weather", "weather", "org.gnome.Weather"), App("terminal", "Terminal", "omarchy-terminal", "org.gnome.Console"),
          App("themes", "Themes", "themes", None, "-"), App("settings", "Settings", "settings", "org.gnome.Settings")]
-HIDDEN = {"idle-clock", "sm.puri.OSK0", "mobi.phosh.MobileSettings", "org.freedesktop.MalcontentControl"}
+HIDDEN = {"org.kde.angelfish", "idle-clock", "sm.puri.OSK0", "mobi.phosh.MobileSettings", "org.freedesktop.MalcontentControl"}
 
 
 class Shell(Gtk.Application):
@@ -159,7 +159,7 @@ class Shell(Gtk.Application):
         if not info:
             return self.say(app, f"{app.name} isn't installed.")
         self.beside = beside
-        if not have:
+        if not have or app.key == "browser":  # browse.py restarts the browser to add a page
             self.say(app, f"Opening {app.name}\u2026", OPEN_TIMEOUT)
         try:
             info.launch_uris(list(files), None)
