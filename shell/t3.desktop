@@ -7,3 +7,4 @@ URL=https://app.t3.codes
 Icon=utilities-terminal
 Categories=Development;
 X-Purism-FormFactor=Workstation;Mobile;
+StartupNotify=false

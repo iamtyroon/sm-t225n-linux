@@ -13,3 +13,4 @@
 *.lz4
 *.xz
 *.zip
+__pycache__/

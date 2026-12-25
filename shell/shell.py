@@ -1,0 +1,418 @@
+#!/usr/bin/env python3
+"""The tablet's interface: the bars, home screen, search, open apps and quick settings from the mockup in ui/,
+around real apps. Runs inside sway, which places the windows. Each app gets its own workspace; "home" is the empty one."""
+import ctypes, os, subprocess, sys, time
+
+ctypes.CDLL("libgtk4-layer-shell.so.0")  # must load before GTK
+import gi
+for name, version in dict(Gtk="4.0", Gdk="4.0", Gtk4LayerShell="1.0", Rsvg="2.0", GdkPixbuf="2.0").items():
+    gi.require_version(name, version)
+from gi.repository import Gdk, Gio, GioUnix, GLib, Gtk, Gtk4LayerShell as Layer
+
+import data
+from home import Home
+from look import THEMES, Look
+from sway import Sway
+from widgets import box, button, clear, label
+
+BAR, HEAD, NAV = 44, 50, 84
+OPEN_TIMEOUT = 45  # seconds before we admit an app isn't starting
+
+
+class App:
+    def __init__(self, key, name, icon, desktop, window=None):
+        self.key, self.name, self.icon, self.desktop = key, name, icon, desktop
+        self.window = (window or desktop).lower()  # what its windows call themselves
+
+
+MAIN = [App("browser", "Browser", "omarchy-browser", "org.kde.angelfish"), App("music", "Music", "music", "dev.diegovsky.Riff", "riff"),
+        App("manga", "Manga", "manga", "info.febvre.Komikku"), App("sketch", "Sketch", "sketch", "com.github.flxzt.rnote")]
+SMALL = [App("t3", "T3", "t3", "t3"), App("notes", "Notes", "omawrite", "org.gnome.TextEditor"), App("calculator", "Calculator", "omacalc", "org.gnome.Calculator"),
+         App("clock", "Clock", "clock", "org.gnome.clocks"), App("weather", "Weather", "weather", "org.gnome.Weather"), App("terminal", "Terminal", "omarchy-terminal", "org.gnome.Console"),
+         App("themes", "Themes", "themes", None, "-"), App("settings", "Settings", "settings", "org.gnome.Settings")]
+HIDDEN = {"idle-clock", "sm.puri.OSK0", "mobi.phosh.MobileSettings", "org.freedesktop.MalcontentControl"}
+
+
+class Shell(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="io.github.tablet.Shell")
+        self.space, self.windows, self.known, self.opening, self.beside = "home", [], set(), None, False
+        self.sheet = self.sheet_kind = None
+        self.queued = 0
+
+    # ---------- start ----------
+    def do_activate(self):
+        if self.get_windows():
+            return
+        self.look = Look()
+        self.small, self.apps = SMALL, MAIN + SMALL + self.other_apps()
+        edge = Layer.Edge
+        self.bar = self.layer(Layer.Layer.TOP, (edge.TOP, edge.LEFT, edge.RIGHT), BAR)
+        self.nav = self.layer(Layer.Layer.TOP, (edge.BOTTOM, edge.LEFT, edge.RIGHT), NAV)
+        self.head = self.layer(Layer.Layer.TOP, (edge.TOP, edge.LEFT, edge.RIGHT), HEAD)
+        self.back = self.layer(Layer.Layer.BOTTOM, (edge.TOP, edge.BOTTOM, edge.LEFT, edge.RIGHT), 0)
+        self.unfull = self.layer(Layer.Layer.OVERLAY, (edge.TOP, edge.RIGHT), -1)
+        self.music = data.Music(lambda: self.home.draw_music() if hasattr(self, "home") else None)
+        self.home = Home(self)
+        self.sway = Sway(self.sway_event)
+        self.build()
+        self.sway.do("workspace home")
+        for w in (self.bar, self.nav, self.back):
+            w.present()
+        self.refresh()
+        Gio.NetworkMonitor.get_default().connect("network-changed", lambda *_: self.draw_bar())
+        self.tick()
+
+    def layer(self, level, edges, zone):
+        w = Gtk.ApplicationWindow(application=self)
+        Layer.init_for_window(w)
+        Layer.set_layer(w, level)
+        for e in edges:
+            Layer.set_anchor(w, e, True)
+        if zone > 0:
+            w.set_default_size(-1, zone)
+            w.set_size_request(-1, zone)
+        Layer.set_exclusive_zone(w, zone)
+        return w
+
+    def other_apps(self):
+        """Everything else that is installed, for the All apps page."""
+        ours = {(a.desktop or "") + ".desktop" for a in MAIN + SMALL}
+        return [App(i.get_id(), i.get_display_name(), i.get_icon(), i.get_id()[:-8]) for i in sorted(Gio.AppInfo.get_all(), key=lambda i: i.get_display_name().casefold())
+                if i.should_show() and i.get_id() not in ours and i.get_id()[:-8] not in HIDDEN]
+
+    def build(self):
+        self.build_bar()
+        self.build_nav()
+        self.home.build()
+        self.unfull.set_child(button(box(self.look.line("full", 18), label("Exit full screen"), gap=8), lambda: self.sway.do("fullscreen disable"), "btn quiet sheet", tip="Exit full screen"))
+
+    def tick(self):
+        """Once a second while a song plays on home, otherwise once a minute."""
+        self.draw_bar()
+        self.home.tick()
+        busy = self.space == "home" and not self.sheet and (self.music.now() or {}).get("playing")
+        GLib.timeout_add(1000 if busy else int((60 - time.time() % 60) * 1000) + 30, self.tick)
+        return False
+
+    # ---------- windows ----------
+    def sway_event(self, e):
+        if e.get("change") == "new" and "container" in e:
+            self.place(e["container"])
+        if not self.queued:
+            self.queued = GLib.timeout_add(30, self.refresh)
+
+    def place(self, con):
+        """A new window gets its own workspace, unless it is a dialog or was opened with Beside."""
+        _, windows = self.sway.state()
+        w = next((w for w in windows if w["id"] == con["id"]), None)
+        if not w or w["dialog"]:
+            return
+        others = [o for o in windows if o["ws"] == w["ws"] and o["id"] != w["id"] and not o["dialog"]]
+        if self.beside and others:
+            self.beside = False
+        elif w["ws"] == "home" or others:
+            free = next(str(n) for n in range(1, 99) if str(n) not in {o["ws"] for o in windows})
+            self.sway.do(f'[con_id={w["id"]}] move container to workspace {free}; workspace {free}')
+            if w["floating"]:  # a window with a fixed size, like Riff's login
+                self.sway.do(f'[con_id={w["id"]}] move position center')
+        self.opened()
+
+    def refresh(self):
+        self.queued = 0
+        self.space, every = self.sway.state()
+        self.windows = [w for w in every if not w["dialog"]]
+        here = [w for w in self.windows if w["ws"] == self.space]
+        if self.space != "home" and not any(w["ws"] == self.space for w in every):
+            self.sway.do("workspace home")  # its last window closed
+            return False
+        self.home.page.set_visible(self.space == "home")
+        self.draw_head(here)
+        full = any(w["full"] for w in here)
+        self.unfull.set_visible(full)
+        self.draw_nav()
+        ids = {w["id"] for w in self.windows}
+        if ids != self.known or self.space == "home":
+            self.known = ids
+            self.home.update()
+        if self.sheet_kind == "switcher":
+            self.switcher()
+        return False
+
+    def app_of(self, w):
+        name = w["app"].lower()
+        return next((a for a in self.apps if name and (a.window == name or name.endswith("." + a.window))), None) or App(w["app"], w["title"] or w["app"], None, w["app"])
+
+    def open(self, app, *files, beside=False):
+        """Go to the app if it's open, else start it."""
+        self.close_sheet()
+        if app.key == "themes":
+            return self.themes()
+        have = next((w for w in self.windows if self.app_of(w).key == app.key), None)
+        if have and beside and have["ws"] != self.space:
+            return self.sway.do(f'[con_id={have["id"]}] move container to workspace {self.space}; [con_id={have["id"]}] focus')
+        if have:
+            self.sway.do(f'[con_id={have["id"]}] focus')
+            if not files:
+                return
+        info = GioUnix.DesktopAppInfo.new(app.desktop + ".desktop")
+        if not info:
+            return self.say(app, f"{app.name} isn't installed.")
+        self.beside = beside
+        if not have:
+            self.say(app, f"Opening {app.name}\u2026", OPEN_TIMEOUT)
+        try:
+            info.launch_uris(list(files), None)
+        except GLib.Error as err:
+            self.say(app, f"{app.name} didn't start: {err.message}")
+
+    def say(self, app, text, timeout=0):
+        page = box(self.look.app(app.icon, 96), label(text), vertical=True, gap=22, cls="opening")
+        page.set_valign(Gtk.Align.CENTER)
+        self.show(page, "opening", "home")
+        if timeout:
+            page = self.sheet
+            GLib.timeout_add_seconds(timeout, lambda: self.sheet is page and self.say(app, f"{app.name} is taking too long. Go Home and try again.") and False)
+
+    def opened(self):
+        if self.sheet_kind == "opening":
+            self.close_sheet()
+
+    def close(self, w):
+        self.sway.do(f'[con_id={w["id"]}] kill')
+
+    def go_home(self):
+        self.close_sheet()
+        self.sway.do("fullscreen disable; workspace home")
+
+    def go_back(self):
+        self.close_sheet() if self.sheet else self.sway.do("workspace home")
+
+    # ---------- bars ----------
+    def build_bar(self):
+        self.clock, self.today, self.status = label("", "b"), label(""), box(gap=14)
+        bar = Gtk.CenterBox(css_classes=["bar"])
+        self.when = button(box(self.clock, self.today, gap=10), self.quick, tip="Quick settings")
+        bar.set_start_widget(box(button(self.look.line("omarchy", 19), self.menu, tip="Menu"), self.when))
+        bar.set_end_widget(box(button(self.look.line("keypad", 20), self.keyboard, tip="Show or hide the keyboard"), button(self.status, self.quick, tip="Quick settings")))
+        self.bar.set_child(bar)
+
+    def draw_bar(self):
+        now = time.localtime()
+        self.clock.set_text(time.strftime("%H:%M", now))
+        self.today.set_text(time.strftime("%a %b ", now) + str(now.tm_mday))
+        clear(self.status)
+        self.status.append(self.look.line("wifi" if data.online() else "offline", 19))
+        power = data.battery()
+        if power:
+            self.status.append(box(label(f"{power[0]}%"), self.look.line("charging" if power[1] else "battery", 22), gap=6))
+
+    def build_nav(self):
+        self.count = label("", "count")
+        nav = lambda icon, text, act, *extra: button(box(self.look.line(icon, 25), box(label(text), *extra, gap=5, center=True), vertical=True, gap=5, middle=True), act, tip=text)
+        self.b_back = nav("back", "Back", self.go_back)
+        self.dock = box(gap=4)
+        bar = Gtk.CenterBox(css_classes=["nav"])
+        bar.set_start_widget(box(self.b_back, nav("home", "Home", self.go_home), nav("recents", "Open apps", lambda: self.toggle("switcher", self.switcher), self.count), gap=4))
+        bar.set_center_widget(self.dock)
+        bar.set_end_widget(box(nav("search", "Search", lambda: self.toggle("search", self.drawer, True)), nav("apps", "All apps", lambda: self.toggle("drawer", self.drawer)), gap=4))
+        self.nav.set_child(bar)
+
+    def draw_nav(self):
+        clear(self.dock)
+        open_apps = {}
+        for w in self.windows:
+            a = self.app_of(w)
+            open_apps.setdefault(a.key, (a, set()))[1].add(w["ws"])
+        extra = [a for k, (a, _) in open_apps.items() if a not in MAIN][-3:]
+        for a in MAIN + extra:
+            on, here = a.key in open_apps, a.key in open_apps and self.space in open_apps[a.key][1]
+            mark = box(cls="mark" + (" here" if here else " open" if on else ""))
+            mark.set_halign(Gtk.Align.CENTER)
+            self.dock.append(button(box(self.look.app(a.icon, 42), label(a.name[:12]), mark, vertical=True, gap=2, middle=True), lambda a=a: self.open(a), "dk" + (" here" if here else ""), tip=a.name))
+        self.count.set_text(str(len(self.windows)))
+        self.count.set_visible(bool(self.windows))
+        self.b_back.set_sensitive(self.space != "home" or bool(self.sheet))
+
+    def draw_head(self, here):
+        self.head.set_visible(bool(here))
+        self.when.set_visible(bool(here))
+        if not here:
+            return
+        row = box(cls="heads")
+        row.set_homogeneous(True)
+        for w in here:
+            a, solo = self.app_of(w), len(here) == 1
+            title = label(a.name, "t", cut=True)
+            part = box(self.look.app(a.icon, 26), title, gap=10, cls="head")
+            fill = box()
+            fill.set_hexpand(True)
+            part.append(fill)
+            tool = lambda icon, text, act, cls="": button(box(self.look.line(icon, 18), *([label(text)] if solo or cls else []), gap=7), act, cls, tip=f"{text} {a.name}" if cls else text)
+            if solo:
+                part.append(tool("beside", "Beside", lambda: self.toggle("beside", self.drawer, False, True)))
+                part.append(tool("full", "Full screen", lambda w=w: self.sway.do(f'[con_id={w["id"]}] fullscreen enable')))
+            part.append(tool("close", "Close", lambda w=w: self.close(w), "x"))
+            row.append(part)
+        self.head.set_child(row)
+
+    # ---------- pages that cover the app: search, all apps, open apps, quick settings, themes ----------
+    def show(self, child, kind, cls="", keys=False):
+        self.close_sheet()
+        edge = Layer.Edge
+        w = self.layer(Layer.Layer.TOP, (edge.TOP, edge.BOTTOM, edge.LEFT, edge.RIGHT), 0)
+        Layer.set_keyboard_mode(w, Layer.KeyboardMode.EXCLUSIVE if keys else Layer.KeyboardMode.NONE)
+        child.set_hexpand(True)
+        frame = box(child, cls=cls)
+        w.set_child(frame)
+        esc = Gtk.EventControllerKey()
+        esc.connect("key-pressed", lambda _c, key, *_: key == Gdk.KEY_Escape and (self.close_sheet() or True))
+        w.add_controller(esc)
+        self.sheet, self.sheet_kind = w, kind
+        w.present()
+        self.b_back.set_sensitive(True)
+
+    def close_sheet(self):
+        if self.sheet:
+            sheet, self.sheet, self.sheet_kind = self.sheet, None, None
+            sheet.destroy()
+            self.b_back.set_sensitive(self.space != "home")
+
+    def toggle(self, kind, show, *args):
+        if self.sheet_kind == kind:
+            return self.close_sheet()
+        show(*args)
+        self.sheet_kind = kind
+
+    def drawer(self, typing=False, beside=False):
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=5, max_children_per_line=10, row_spacing=10, column_spacing=10, valign=Gtk.Align.START)
+        shown = [a for a in self.apps if not (beside and a.key == "themes")]
+        for a in shown:
+            tile = Gtk.FlowBoxChild(child=button(box(self.look.app(a.icon, 54), label(a.name, cut=True, left=False), vertical=True, gap=8, middle=True), lambda a=a: self.open(a, beside=beside), "tile", tip=a.name), focusable=False)
+            tile.app = a
+            flow.append(tile)
+        find = Gtk.SearchEntry(placeholder_text="Open beside this app" if beside else "Search apps or the web", css_classes=["find"])
+        web = button("", lambda: self.search_web(find.get_text()), "btn quiet")
+        web.set_visible(False)
+        hit = lambda c: find.get_text().strip().casefold() in c.app.name.casefold()
+        flow.set_filter_func(hit)
+
+        def typed(_):
+            flow.invalidate_filter()
+            find.get_delegate().grab_focus_without_selecting()
+            text = find.get_text().strip()
+            web.set_label(f"Search the web for \u201c{text}\u201d")
+            web.set_visible(bool(text) and not beside)
+
+        def go(_):
+            text = find.get_text().strip().casefold()
+            best = sorted((a for a in shown if text in a.name.casefold()), key=lambda a: not a.name.casefold().startswith(text))
+            if best and text:
+                self.open(best[0], beside=beside)
+            elif text and not beside:
+                self.search_web(text)
+        find.connect("search-changed", typed)
+        find.connect("activate", go)
+        find.set_search_delay(0)
+        scroll = Gtk.ScrolledWindow(child=flow, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.show(box(find, web, scroll, vertical=True, gap=14), "drawer", "sheet", keys=True)
+        find.set_key_capture_widget(self.sheet)  # typing starts a search without tapping the box first
+        if typing:
+            find.grab_focus()
+        else:
+            self.sheet.set_focus(None)
+
+    def search_web(self, text):
+        self.browse(text if "." in text and " " not in text else "https://duckduckgo.com/?q=" + GLib.uri_escape_string(text, None, True))
+
+    def browse(self, address):
+        self.open(MAIN[0], address if "://" in address else "https://" + address)
+
+    def switcher(self):
+        cards = box(gap=20, center=True)
+        for w in self.windows:
+            a = self.app_of(w)
+            go = lambda w=w: (self.close_sheet(), self.sway.do(f'[con_id={w["id"]}] focus'))
+            cards.append(box(button(self.look.app(a.icon, 96), go, "go", tip="Go to " + a.name),
+                             box(label(a.name, "b", cut=True, grow=True), button(box(self.look.line("close", 16), label("Close"), gap=7), lambda w=w: self.close(w), "x", tip="Close " + a.name), gap=10), vertical=True, gap=12, cls="sw"))
+        if not self.windows:
+            cards.append(label("No apps open.", "muted"))
+        page = box(Gtk.ScrolledWindow(child=cards, hexpand=True, vscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True), vertical=True, gap=24)
+        page.set_valign(Gtk.Align.CENTER)
+        if len(self.windows) > 1:
+            every = button("Close all", lambda: [self.close(w) for w in self.windows], "btn quiet")
+            every.set_halign(Gtk.Align.CENTER)
+            page.append(every)
+        self.show(page, "switcher", "dim")
+
+    def quick(self):
+        self.toggle("quick", self._quick)
+
+    def _quick(self):
+        item = lambda icon, text, act: button(box(self.look.line(icon, 22), label(text), gap=14), act, "qs", tip=text)
+        grid = Gtk.Grid(row_spacing=10, column_spacing=10, column_homogeneous=True)
+        items = [item("moon", "Idle clock", self.idle), item("palette", "Themes", self.themes),
+                 item("gear", "Settings", lambda: self.open(SMALL[-1])), item("power", "Turn off", self.power)]
+        for i, w in enumerate(items):
+            grid.attach(w, i % 2, i // 2, 1, 1)
+        used, total, _ = data.memory([])
+        page = box(label(time.strftime("%A, %B ") + str(time.localtime().tm_mday), "big"), grid, label(f"Memory: {used / 1024:.1f} of {total / 1024:.1f} GB used", "muted"), vertical=True, gap=16, cls="panel")
+        page.set_size_request(540, -1)
+        page.set_valign(Gtk.Align.START)
+        page.set_halign(Gtk.Align.END)
+        self.show(page, "quick")
+        away = Gtk.GestureClick()
+        away.connect("released", lambda _g, _n, x, y: self.sheet and (x < self.sheet.get_width() - 540 or y > page.get_height()) and self.close_sheet())
+        self.sheet.add_controller(away)
+
+    def menu(self):
+        self.toggle("drawer", self.drawer)
+
+    def keyboard(self):
+        """Show the on-screen keyboard, or hide it if it's up."""
+        call = lambda path, iface, method, args: self.music.bus.call_sync("sm.puri.OSK0", path, iface, method, args, None, 0, 1000, None).unpack()
+        osk = "/sm/puri/OSK0"
+        try:
+            up = call(osk, "org.freedesktop.DBus.Properties", "Get", GLib.Variant("(ss)", ("sm.puri.OSK0", "Visible")))[0]
+            call(osk, "sm.puri.OSK0", "SetVisible", GLib.Variant("(b)", (not up,)))
+        except GLib.Error as err:
+            print("keyboard:", err.message, file=sys.stderr)
+
+    def idle(self):
+        self.close_sheet()
+        subprocess.Popen([os.environ.get("IDLE_CLOCK", "idle-clock")])
+
+    def power(self):
+        ask = box(label("Turn off?", "big"), label("Open apps will close.", "muted"),
+                  box(button("Cancel", self.close_sheet, "btn quiet"), button("Turn off", lambda: subprocess.Popen(os.environ.get("POWER_OFF", "loginctl poweroff"), shell=True), "btn"), gap=12, center=True), vertical=True, gap=18)
+        ask.set_valign(Gtk.Align.CENTER)
+        self.show(ask, "power", "dim")
+
+    def themes(self):
+        flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=3, max_children_per_line=5, row_spacing=10, column_spacing=10, valign=Gtk.Align.START)
+        for key, t in THEMES.items():
+            swatch = Gtk.DrawingArea(content_width=72, content_height=24, can_target=False)
+            swatch.set_draw_func(self.swatch, t["colors"])
+            on = key == self.look.name
+            flow.append(Gtk.FlowBoxChild(child=button(box(swatch, label(t["name"], "b" if on else "", cut=True), *([self.look.line("check", 18, "accent")] if on else []), gap=12), lambda key=key: self.set_theme(key), "qs", tip=t["name"]), focusable=False))
+        self.show(box(label("Themes", "big"), Gtk.ScrolledWindow(child=flow, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER), vertical=True, gap=16), "themes", "sheet")
+
+    @staticmethod
+    def swatch(_area, cr, w, h, colors):
+        for i, k in enumerate(("background", "accent", "red", "green")):
+            c = Gdk.RGBA()
+            c.parse(colors[k])
+            cr.set_source_rgb(c.red, c.green, c.blue)
+            cr.rectangle(i * w / 4, 0, w / 4, h)
+            cr.fill()
+
+    def set_theme(self, key):
+        self.look.choose(key)
+        self.build()
+        self.draw_bar()
+        self.refresh()
+        self.themes()
+
+
+if __name__ == "__main__":
+    sys.exit(Shell().run())
