@@ -24,8 +24,8 @@ def main(address):
             time.sleep(.1)
         try:
             old = json.loads(TABS.read_text())
-            tabs, front = old["tabs"], old["currentTab"]
-        except (OSError, ValueError, LookupError):
+            tabs, front = list(old["tabs"]), int(old["currentTab"])
+        except (OSError, ValueError, LookupError, TypeError):  # missing or damaged
             tabs, front = [], 0
         if not pids:  # a fresh start: only the page that was in front
             tabs = [] if address else tabs[front:front + 1]

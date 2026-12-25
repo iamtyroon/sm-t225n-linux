@@ -65,21 +65,23 @@ def last_manga():
         return None
     try:
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=1)
-        row = con.execute("""SELECT m.name, m.server_id, c.title, c.last_page_read_index, json_array_length(c.pages) FROM mangas m
+        row = con.execute("""SELECT m.name, m.server_id, c.title, c.last_page_read_index, c.id FROM mangas m
             LEFT JOIN chapters c ON c.manga_id = m.id AND c.last_read IS NOT NULL
             WHERE m.in_library = 1 ORDER BY c.last_read DESC, m.last_read DESC LIMIT 1""").fetchone()
+        # its list of pages is long text, so it's read for this one chapter only
+        pages = con.execute("SELECT json_array_length(pages) FROM chapters WHERE id = ? AND json_valid(pages)", (row and row[4],)).fetchone()
         con.close()
     except sqlite3.Error:
         return None
     if not row:
         return None
-    name, server, chapter, page, pages = row
+    name, server, chapter, page, _ = row
     covers = [c for c in KOMIKKU.glob(f"{server.split(':')[0]}*/*/cover.*") if c.parent.name.casefold() == name.casefold()]
-    return dict(name=name, chapter=chapter, page=(page or 0) + 1, pages=pages or 0, cover=str(covers[0]) if covers else None)
+    return dict(name=name, chapter=chapter, page=(page or 0) + 1, pages=pages[0] if pages else 0, cover=str(covers[0]) if covers else None)
 
 
 def last_sketch():
-    found = [f for d in (HOME, HOME / "Documents", HOME / "Pictures") for f in d.glob("*.rnote")]
+    found = [f for d in (HOME, HOME / "Documents", HOME / "Pictures") for f in d.glob("*.rnote") if f.exists()]
     return max(found, key=lambda f: f.stat().st_mtime, default=None)
 
 
@@ -100,9 +102,16 @@ class Music:
         names = self._call("org.freedesktop.DBus", "/", "org.freedesktop.DBus", "ListNames")[0]
         name = next((n for n in names if n.startswith(MPRIS)), None)
         self.proxy = None
-        if name:
-            self.proxy = Gio.DBusProxy.new_sync(self.bus, 0, None, name, "/org/mpris/MediaPlayer2", MPRIS + ".Player", None)
-            self.proxy.connect("g-properties-changed", lambda *_: self.changed())
+        if name:  # never wait for the player here: a frozen one would freeze the whole interface
+            Gio.DBusProxy.new(self.bus, 0, None, name, "/org/mpris/MediaPlayer2", MPRIS + ".Player", None, self._found)
+        self.changed()
+
+    def _found(self, _source, result):
+        try:
+            self.proxy = Gio.DBusProxy.new_finish(result)
+        except GLib.Error:
+            return  # it closed again
+        self.proxy.connect("g-properties-changed", lambda *_: self.changed())
         self.changed()
 
     def _get(self, key, default):
@@ -116,12 +125,16 @@ class Music:
         return dict(title=meta["xesam:title"], artist=", ".join(meta.get("xesam:artist", [])), art=meta.get("mpris:artUrl", ""),
                     length=meta.get("mpris:length", 0) // 1_000_000, playing=self._get("PlaybackStatus", "") == "Playing")
 
-    def position(self):
-        try:
-            return self._call(self.proxy.get_name(), "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "Get",
-                              GLib.Variant("(ss)", (MPRIS + ".Player", "Position")))[0] // 1_000_000
-        except (GLib.Error, AttributeError):
-            return 0
+    def position(self, tell):
+        """Calls tell(seconds into the song) when the player answers."""
+        def answered(bus, result):
+            try:
+                tell(bus.call_finish(result).unpack()[0] // 1_000_000)
+            except GLib.Error:
+                pass  # closed, or not answering: the old time stays
+        if self.proxy:
+            self.bus.call(self.proxy.get_name(), "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "Get",
+                          GLib.Variant("(ss)", (MPRIS + ".Player", "Position")), None, 0, 1000, None, answered)
 
     def do(self, method):
         if self.proxy:

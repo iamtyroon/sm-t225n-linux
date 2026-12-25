@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The tablet's interface: the bars, home screen, search, open apps and quick settings from the mockup in ui/,
 around real apps. Runs inside sway, which places the windows. Each app gets its own workspace; "home" is the empty one."""
-import ctypes, os, subprocess, sys, time
+import ctypes, os, signal, subprocess, sys, time
 
 ctypes.CDLL("libgtk4-layer-shell.so.0")  # must load before GTK
 import gi
@@ -16,7 +16,7 @@ from sway import Sway
 from widgets import box, button, clear, label
 
 BAR, HEAD, NAV = 44, 50, 84
-OPEN_TIMEOUT = 45  # seconds before we admit an app isn't starting
+OPEN_TIMEOUT = 90  # seconds before we admit an app isn't starting
 
 
 class App:
@@ -27,7 +27,7 @@ class App:
 
 MAIN = [App("browser", "Browser", "omarchy-browser", "tablet-browser", "org.kde.angelfish"), App("music", "Music", "music", "dev.diegovsky.Riff", "riff"),
         App("manga", "Manga", "manga", "info.febvre.Komikku"), App("sketch", "Sketch", "sketch", "com.github.flxzt.rnote")]
-SMALL = [App("t3", "T3", "t3", "t3"), App("notes", "Notes", "omawrite", "org.gnome.TextEditor"), App("calculator", "Calculator", "omacalc", "org.gnome.Calculator"),
+SMALL = [App("t3", "T3", "t3", "t3", "org.kde.t3-code-angelfish-webapp"), App("notes", "Notes", "omawrite", "org.gnome.TextEditor"), App("calculator", "Calculator", "omacalc", "org.gnome.Calculator"),
          App("clock", "Clock", "clock", "org.gnome.clocks"), App("weather", "Weather", "weather", "org.gnome.Weather"), App("terminal", "Terminal", "omarchy-terminal", "org.gnome.Console"),
          App("themes", "Themes", "themes", None, "-"), App("settings", "Settings", "settings", "org.gnome.Settings")]
 HIDDEN = {"org.kde.angelfish", "idle-clock", "sm.puri.OSK0", "mobi.phosh.MobileSettings", "org.freedesktop.MalcontentControl"}
@@ -39,6 +39,7 @@ class Shell(Gtk.Application):
         self.space, self.windows, self.known, self.opening, self.beside = "home", [], set(), None, False
         self.sheet = self.sheet_kind = None
         self.queued = 0
+        self.closing = {}  # windows asked to close, and when
 
     # ---------- start ----------
     def do_activate(self):
@@ -132,6 +133,7 @@ class Shell(Gtk.Application):
         self.unfull.set_visible(full)
         self.draw_nav()
         ids = {w["id"] for w in self.windows}
+        self.closing = {i: at for i, at in self.closing.items() if i in ids}
         if ids != self.known or self.space == "home":
             self.known = ids
             self.home.update()
@@ -179,7 +181,24 @@ class Shell(Gtk.Application):
             self.close_sheet()
 
     def close(self, w):
+        """Asks the app to close. If it's still there on a later tap it may be frozen, so offer to force it."""
+        if time.time() - self.closing.get(w["id"], time.time()) > 2:
+            return self.force(w)
+        self.closing.setdefault(w["id"], time.time())
         self.sway.do(f'[con_id={w["id"]}] kill')
+
+    def force(self, w):
+        name = self.app_of(w).name
+        def kill():
+            self.close_sheet()
+            try:
+                os.kill(w["pid"], signal.SIGKILL)
+            except ProcessLookupError:
+                pass  # it closed after all
+        ask = box(label(f"{name} isn't closing", "big"), label("Force it to close? Anything not saved in it is lost.", "muted"),
+                  box(button("Wait", self.close_sheet, "btn quiet"), button("Force close", kill, "btn"), gap=12, center=True), vertical=True, gap=18)
+        ask.set_valign(Gtk.Align.CENTER)
+        self.show(ask, "force", "dim")
 
     def go_home(self):
         self.close_sheet()

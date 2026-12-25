@@ -174,6 +174,7 @@ progressbar progress { background: @accent; }
 .row { min-height: 46px; padding: 0 8px; }
 .x46 { min-width: 46px; min-height: 46px; border-radius: 23px; }
 .x46:active { background: @red; }
+.apps { background: alpha(@bg, .8); border-radius: 8px; }
 .ap { min-height: 84px; }
 .ap label { font-size: 14px; text-shadow: 0 1px 4px @darker, 0 0 2px @darker; }
 

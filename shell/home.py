@@ -47,7 +47,7 @@ class Home:
                 getattr(body, "set_margin_" + side_)(px)
             head = button(box(look.app(a.icon, 28), label(a.name, grow=True), look.line("chevron", 20, "quiet"), gap=10), lambda a=a: s.open(a), "cardh", tip="Open " + a.name)
             cards.attach(box(head, body, vertical=True, cls="card"), i % 2, i // 2, 1, 1)
-        row = box(gap=4)
+        row = box(gap=4, cls="apps")
         row.set_homogeneous(True)
         for a in s.small:
             row.append(button(box(look.app(a.icon, 48), label(a.name), vertical=True, gap=5, middle=True), lambda a=a: s.open(a), "ap", tip=a.name))
@@ -76,7 +76,8 @@ class Home:
 
     def update(self):
         """Home is showing again, or an app opened or closed."""
-        self.draw_manga(), self.draw_sketch(), self.measure()
+        self.draw_sketch(), self.measure()
+        threading.Thread(target=lambda: GLib.idle_add(self.draw_manga, data.last_manga()), daemon=True).start()  # a big library is slow to read
 
     # ---------- memory ----------
     def measure(self):
@@ -150,7 +151,10 @@ class Home:
 
     def progress(self):
         if getattr(self, "bar", None):
-            at = self.shell.music.position()
+            self.shell.music.position(self.show_position)
+
+    def show_position(self, at):
+        if self.bar:
             self.at.set_text(mins(at))
             self.bar.set_fraction(min(1, at / self.length) if self.length else 0)
 
@@ -174,8 +178,8 @@ class Home:
             return False
         threading.Thread(target=work, daemon=True).start()
 
-    def draw_manga(self):
-        m, app = data.last_manga(), self.app("manga")
+    def draw_manga(self, m):
+        app = self.app("manga")
         if not m:
             return self.empty(self.b_manga, "manga", "Nothing to read yet", "Add a series in Komikku and it waits here where you left off.", "Find manga", app)
         clear(self.b_manga)

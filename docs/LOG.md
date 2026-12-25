@@ -2,6 +2,20 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-25: Stress test of the preview
+
+Run on the PC in a hidden copy with a fresh user. Nothing here was measured on a tablet.
+
+- Survived about 700 random taps in three runs, 46 theme changes, 50 song changes a second and 8 links opened in
+  2.4 seconds. The interface stayed between 68 and 82 MB.
+- Eight apps plus five browser pages use about 1.5 GB, and nothing was closed under a 2 GB limit without swap.
+  With a 650 MB limit the system closed the browser; the interface kept running.
+- With 35% of one PC core, Calculator opened in 6 s and Komikku in 23 s. The tablet may be slower than that.
+- Fixed: frozen apps could not be closed (a second tap on Close now offers to force it); the keyboard and idle clock
+  stayed gone after a crash; an open T3 was not recognized, so tapping it opened another; a big manga library or a
+  frozen music player could freeze the home screen; a damaged browser tab list stopped the browser opening; a missing
+  drawing broke the home cards; apps showed a second close button for a new user; app names were unreadable on busy wallpapers.
+
 ## 2026-12-25: The mockup became the interface
 
 - Replaced Phosh with sway and a small GTK shell (`shell/`) that draws the mockup's bars, home cards, search, open
