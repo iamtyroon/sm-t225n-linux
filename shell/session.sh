@@ -20,6 +20,9 @@ printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.Secret=gnome-keyri
 gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled "$([ -n "${PREVIEW:-}" ] && echo false || echo true)"
 gsettings set com.github.flxzt.rnote touch-drawing true # no pen sensor here: a pen counts as a finger
 gsettings set org.gnome.desktop.wm.preferences button-layout : # the shell has its own Close button
+# Komikku lists almost no sources until a language is chosen. Only until one is: its menu has the others.
+grep -qs servers-languages "$HOME/.var/app/info.febvre.Komikku/config/glib-2.0/settings/keyfile" ||
+  flatpak run --command=gsettings info.febvre.Komikku set info.febvre.Komikku servers-languages "['en']" &
 flatpak override --user --filesystem=xdg-config/gtk-4.0:ro # lets Riff and Komikku use the theme colors
 dbus-update-activation-environment WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR XDG_DATA_DIRS \
   LIBGL_ALWAYS_SOFTWARE GSK_RENDERER PULSE_SERVER QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME QT_QUICK_CONTROLS_MOBILE \

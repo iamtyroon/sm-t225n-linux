@@ -50,6 +50,7 @@ class Shell(Gtk.Application):
         self.closing = {}  # windows asked to close, and when
         self.typing, self.warned, self.awake = False, 100, None
         self.launched = self.night = None
+        self.quiet = self.asked = False  # this app may not bring up the keyboard; the button did
 
     # ---------- start ----------
     def do_activate(self):
@@ -165,6 +166,10 @@ class Shell(Gtk.Application):
             return False
         self.home.page.set_visible(self.space == "home")
         self.draw_head(here)
+        was, self.quiet = self.quiet, any(self.app_of(w).key == "manga" for w in here)
+        if self.quiet and not was and self.typing:
+            self.keyboard()
+        self.keys_text.set_visible(self.quiet)
         full = any(w["full"] for w in here)
         if full and not self.unfull.get_visible():
             self.shrink_unfull(False)
@@ -258,10 +263,12 @@ class Shell(Gtk.Application):
     # ---------- bars ----------
     def build_bar(self):
         self.clock, self.today, self.status = label("", "b"), label(""), box(gap=14)
+        self.keys_text = label("Keyboard")
+        self.keys_text.set_visible(False)
         bar = Gtk.CenterBox(css_classes=["bar"])
         self.when = button(box(self.clock, self.today, gap=10), self.quick, tip="Quick settings")
         bar.set_start_widget(box(button(self.look.line("omarchy", 19), self.menu, tip="Menu"), self.when))
-        bar.set_end_widget(box(button(self.look.line("keypad", 20), self.keyboard, tip="Show or hide the keyboard"), button(self.status, self.quick, tip="Quick settings")))
+        bar.set_end_widget(box(button(box(self.look.line("keypad", 20), self.keys_text, gap=8), self.keyboard, tip="Show or hide the keyboard"), button(self.status, self.quick, tip="Quick settings")))
         self.bar.set_child(bar)
         self.swipe(bar, 1, lambda: self.sheet_kind == "quick" or self.quick())
 
@@ -593,6 +600,7 @@ class Shell(Gtk.Application):
 
     def keyboard(self):
         """Show the on-screen keyboard, or hide it if it's up."""
+        self.asked = not self.typing
         try:
             self.music.bus.call_sync(OSK, "/sm/puri/OSK0", OSK, "SetVisible", GLib.Variant("(b)", (not self.typing,)), None, 0, 1000, None)
         except GLib.Error as err:
@@ -603,8 +611,9 @@ class Shell(Gtk.Application):
         up = args.unpack()[1].get("Visible")
         if up is not None:
             self.typing = up
-            if up and time.time() - (self.launched or 0) < 3:  # an app that just opened, not someone about to type
-                self.launched = None
+            asked, self.asked = self.asked, False
+            # an app that just opened (some ask twice), not someone about to type; Komikku even asks on every page
+            if up and not asked and (self.quiet or time.time() - (self.launched or 0) < 3):
                 return self.keyboard()
             self.b_back.set_visible(not up), self.b_hide.set_visible(up)
 
