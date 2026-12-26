@@ -18,7 +18,8 @@ Newest first. Record failures too; they save the next person time.
   home screen has an upright layout.
 - Starting took about 3 minutes, and 180 seconds of it were one wait. The start-up picture (plymouth) opens the
   graphics chip, the driver asks for three firmware files we don't have, and the kernel waited 60 seconds for each
-  because of `FW_LOADER_USER_HELPER_FALLBACK`. Switched off in `linux.config`.
+  because of `FW_LOADER_USER_HELPER_FALLBACK`. Switched off in `linux.config`. The interface now starts
+  19 seconds after the kernel, instead of about 195.
 - Komikku: found Pepper&Carrot with the on-screen keyboard and read a page. It lists almost no sources until a language
   is chosen, so `session.sh` sets English once. It also asks for the keyboard on every page; in Manga the keyboard now
   stays down until the Keyboard button in the top bar is pressed.
