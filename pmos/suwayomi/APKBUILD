@@ -1,0 +1,16 @@
+maintainer="iamtyroon <105237183+iamtyroon@users.noreply.github.com>"
+pkgname=suwayomi
+pkgver=2.4.2373
+pkgrel=0
+pkgdesc="Manga server that runs Mihon's extensions"
+url="https://github.com/Suwayomi/Suwayomi-Server"
+arch="noarch"
+license="MPL-2.0"
+depends="openjdk21-jre-headless"
+source="https://github.com/Suwayomi/Suwayomi-Server/releases/download/v$pkgver/Suwayomi-Server-v$pkgver.jar"
+options="!check"
+
+package() {
+	install -Dm644 "$srcdir/Suwayomi-Server-v$pkgver.jar" "$pkgdir"/usr/share/suwayomi/suwayomi.jar
+}
+sha512sums="7fe5f74fe880141d30181cb686cd98b740d663f5464679360f3f50a2b7af37bc254a93db588026721f7d568aa94f813ee28ef20de8851339f52f17c703c1751c  Suwayomi-Server-v2.4.2373.jar"

@@ -12,7 +12,7 @@ PMAPORTS_BRANCH=v26.12
 PMAPORTS_COMMIT=c1ee6478d9693db31d447423e9202990924b6336 # keep in step with docs/SOURCES.md
 FIRMWARE_COMMIT=673d7bc6a0d1fb9ed0fea0dc71c59b898902c1d1
 FIRMWARE_URL=https://raw.githubusercontent.com/gta7lite/proprietary_vendor_samsung_mt6765-common/$FIRMWARE_COMMIT/proprietary/vendor/firmware
-OURS="bubblewrap-old firmware-samsung-gta7lite linux-samsung-gta7lite device-samsung-gta7lite postmarketos-ui-tablet"
+OURS="bubblewrap-old firmware-samsung-gta7lite linux-samsung-gta7lite device-samsung-gta7lite suwayomi postmarketos-ui-tablet"
 CHROOT=$PMOS/work/chroot_rootfs_samsung-gta7lite
 
 pmb() { pmbootstrap --as-root -y -c "$PMOS/pmbootstrap.cfg" -w "$PMOS/work" -p "$PMOS/pmaports" "$@"; }

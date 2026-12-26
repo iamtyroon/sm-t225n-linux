@@ -35,6 +35,7 @@ On Linux, WSL or Git Bash:
 
 ```bash
 ./scripts/fetch-upstream.sh            # patches, guides and tools
+./scripts/make-boot-theme.py           # start-up animation, needed by the image; uses Pillow
 ./scripts/fetch-upstream.sh kernel     # kernel source; use a Linux filesystem
 ./scripts/fetch-upstream.sh images     # test images, about 1 GB
 ```

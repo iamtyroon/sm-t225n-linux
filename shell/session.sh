@@ -2,7 +2,7 @@
 # Starts everything that runs beside the apps. Called by sway.
 swaymsg workspace home >/dev/null
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
-cp "$SHELL_DIR/t3.desktop" "$SHELL_DIR/tablet-browser.desktop" "$HOME/.local/share/applications/"
+cp "$SHELL_DIR/t3.desktop" "$SHELL_DIR/keiyoushi.desktop" "$SHELL_DIR/tablet-browser.desktop" "$HOME/.local/share/applications/"
 install -m 755 "$SHELL_DIR/browse.py" "$HOME/.local/bin/tablet-browse"
 printf '[Default Applications]\nx-scheme-handler/http=tablet-browser.desktop\nx-scheme-handler/https=tablet-browser.desktop\n' >"$HOME/.config/mimeapps.list"
 update-desktop-database "$HOME/.local/share/applications"

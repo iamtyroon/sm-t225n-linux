@@ -1,0 +1,16 @@
+# 25 pictures a second, over and over until the desktop is ready. scripts/make-boot-theme.py makes the pictures.
+# Each is loaded when it is needed: all of them at once would take 160 MB.
+LAST = 186;
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+picture = Image("0.png");
+sprite = Sprite(picture);
+sprite.SetX(Window.GetWidth() / 2 - picture.GetWidth() / 2);
+sprite.SetY(Window.GetHeight() / 2 - picture.GetHeight() / 2);
+tick = 0;
+fun refresh_callback() {
+  global.tick++;
+  if (global.tick % 2 == 0)
+    sprite.SetImage(Image(Math.Int(global.tick / 2) % (LAST + 1) + ".png"));
+}
+Plymouth.SetRefreshFunction(refresh_callback);

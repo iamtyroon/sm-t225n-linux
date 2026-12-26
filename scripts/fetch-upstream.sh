@@ -30,6 +30,7 @@ sources() {
   fetch_repo Atomicxam/sm-t220-linux 817cab77c096faf0bf4054bb248c98d4cf2ba570
   fetch_repo srnoth/galaxy-tab-a7-lite-lineageos 4fc50c40c2d2da0ead101d969a9d46d1b52c8fa9
   fetch_repo bkerler/mtkclient f591dcffa90684ea6e6973c373dd06a8a0a5c640
+  fetch_repo 1BB3/watch-dogs 3f89924c1c2ec902df6882fa64df71316a65b7aa
 }
 
 kernel() {

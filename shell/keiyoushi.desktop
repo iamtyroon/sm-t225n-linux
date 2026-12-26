@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Keiyoushi
+Comment=Manga from Mihon's sources
+Exec=/usr/share/tablet-shell/sources.sh
+URL=http://127.0.0.1:4567
+Icon=accessories-dictionary
+Categories=Graphics;
+X-Purism-FormFactor=Workstation;Mobile;
+StartupNotify=false

@@ -2,7 +2,7 @@
 maintainer="iamtyroon <105237183+iamtyroon@users.noreply.github.com>"
 pkgname=postmarketos-ui-tablet
 pkgver=1
-pkgrel=4
+pkgrel=5
 pkgdesc="Light tablet interface on sway"
 url="https://github.com/iamtyroon/sm-t225n-linux"
 arch="aarch64"
@@ -18,7 +18,7 @@ depends="
 
 	adwaita-icon-theme angelfish breeze-icons font-noto font-noto-arabic font-noto-cjk gnome-backgrounds gnome-calculator
 	gnome-clocks gnome-console gnome-control-center gnome-text-editor gnome-weather mesa-dri-gallium mesa-egl mesa-gl
-	nautilus plasma-integration rnote
+	nautilus plasma-integration rnote suwayomi
 "
 _pmb_groups="audio input netdev plugdev seat video"
 install="$pkgname.post-install"

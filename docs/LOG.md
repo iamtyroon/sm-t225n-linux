@@ -2,6 +2,16 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-26: Keiyoushi and the Watch Dogs start-up animation
+
+- New app Keiyoushi: Suwayomi with Mihon's extensions (1,804 listed). The server starts with the window and stops when it
+  closes, so it takes no memory otherwise. It takes about 390 MB, plus the window. Opening takes about 20 seconds.
+  Installed Pepper&Carrot, opened chapter 1 and saw its first page. Sources behind a Cloudflare check may still fail,
+  because the built-in browser is off.
+- Start-up animation: a plymouth theme from 1BB3/watch-dogs, without its first 35 pictures (a Motorola logo) and turned
+  for a tablet held sideways. `make-boot-theme.py` makes it. Played on the tablet's own screen from the running system.
+- To test plymouth: `rc-service tinydm stop` leaves sway running, so stop sway too, or desktops pile up.
+
 ## 2026-12-26: Turned itself off, video, auto-rotate
 
 - The tablet turned itself off while a video was starting. It was not a crash: the log saved at shutdown showed
