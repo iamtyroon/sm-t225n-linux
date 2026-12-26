@@ -1,0 +1,13 @@
+#!/sbin/openrc-run
+description="Start-up animation and shutting-down screen"
+depend() { need localmount; after gta7lite-sound gta7lite-screen networkmanager elogind; before tinydm; }
+start() {
+	pkill -TERM -f "^gta7lite-splash boot" # started in the initramfs; now the desktop needs the screen
+	return 0
+}
+stop() {
+	[ "$RC_GOINGDOWN" = YES ] || return 0
+	setsid gta7lite-splash off </dev/null >/dev/null 2>&1 &
+	pkill -x sway # it outlives tinydm, and keeps the screen
+	return 0
+}

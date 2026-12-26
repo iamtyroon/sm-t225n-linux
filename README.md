@@ -28,6 +28,8 @@ Android replaced by postmarketOS with a light touch interface of our own, on a t
 
 ![Quick settings](docs/images/quick-settings.jpg)
 
+![Start-up animation](docs/images/start.jpg)
+
 ## What works
 
 | Part | Status on our SM-T225N |
@@ -70,12 +72,11 @@ Memory: about 0.55 GB of 2.7 GB used just after starting. Idle with the screen o
 
 - **Backups.** They contain the tablet's IMEI, radio calibration and device keys. Never upload one, even privately.
 - **Samsung's and MediaTek's firmware.** The image build downloads it from LineageOS's vendor files.
-- **The start-up animation's pictures.** They are fan art of a Ubisoft game without a licence, so a script fetches them.
 
-This is an unofficial project, not connected to Samsung, Spotify, Ubisoft, Omarchy or postmarketOS.
+This is an unofficial project, not connected to Samsung, Spotify, Omarchy or postmarketOS.
 
 ## Licence
 
 Original work here is MIT (see [LICENSE](LICENSE)). `ui/` and the themes, icons and wallpapers in `shell/assets/` build on
-omarchy-phone and Omarchy (both MIT); see [ui/NOTICE.md](ui/NOTICE.md). Everything in `kernel/` is GPL-2.0, like the kernel.
+omarchy-phone and Omarchy (both MIT); see [ui/NOTICE.md](ui/NOTICE.md). The start-up sound is mixed from Wyzowl's SFX Kit (CC0). Everything in `kernel/` is GPL-2.0, like the kernel.
 Most of the first patch there is the work of the SM-T220 port; see [SOURCES.md](docs/SOURCES.md).

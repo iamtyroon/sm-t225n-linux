@@ -39,7 +39,6 @@ Everything here runs as root in Alpine Linux 3.25. On Windows, use Alpine in WSL
 
 ```sh
 ./scripts/fetch-upstream.sh          # needs bash, git and curl
-python3 scripts/make-boot-theme.py   # start-up animation; needs Pillow (py3-pillow)
 sh scripts/setup-build-env.sh        # Debian 11 and Clang 12.0.5 in /opt/t225-build
 sh scripts/build-kernel.sh linux     # about 15 GB of space
 OUT=/root/tablet-out TIMEZONE=Europe/London sh scripts/build-image.sh

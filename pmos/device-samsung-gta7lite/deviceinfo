@@ -13,6 +13,7 @@ deviceinfo_screen_height="1340"
 deviceinfo_flash_method="heimdall-bootimg"
 deviceinfo_flash_heimdall_partition_kernel="BOOT"
 deviceinfo_flash_heimdall_partition_rootfs="USERDATA"
+deviceinfo_no_framebuffer="true" # no plymouth: gta7lite-splash draws the start-up animation
 deviceinfo_generate_bootimg="true"
 deviceinfo_header_version="2"
 deviceinfo_bootimg_append_seandroidenforce="true"

@@ -1,8 +1,0 @@
-[Plymouth Theme]
-Name=watchdogs
-Description=The Watch Dogs start-up animation, turned for a tablet held sideways
-ModuleName=script
-
-[script]
-ImageDir=/usr/share/plymouth/themes/watchdogs
-ScriptFile=/usr/share/plymouth/themes/watchdogs/watchdogs.script

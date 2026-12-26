@@ -2,6 +2,24 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-26: New start-up animation with sound, and Manga no longer flickers
+
+- `gta7lite-splash` replaces plymouth. It draws the lines live instead of unpacking 25 small pictures a second. On one core
+  a picture took 26 ms, on four it takes 8.4 (the slowest 14), so it keeps up with the screen's 60 a second. No pictures
+  from others are left in it.
+- It starts in the initramfs, about 4 seconds after the kernel, and mixes in no library: it talks to the display and sound
+  drivers itself. The amplifier's settings file had to go into the initramfs too, or the speakers would not be ready.
+- The `gta7lite-splash` service tells it to fade out just before the desktop starts. It gives up the screen but stays for
+  20 seconds, because closing the display device turns the light off.
+- While turning off, the same program shows only "SHUTTING DOWN" and three dots. The service also stops sway, which would
+  keep the screen, and `killall5_opts` keeps the program alive until the power goes.
+- The first version was silent. `.incbin` with labels gave a sound of length 0, without an error; `#embed` works. This kernel
+  drops what programs write to `/dev/kmsg`, so it now logs to `/dev/gta7lite-splash.log`.
+- In a service script, `pkill -x name` also stops the script itself if the service has the same name.
+- Manga flickered when it opened: its window changed size four times in half a second. The title bar came after the window,
+  and Komikku called up the keyboard twice, which was hidden again each time. Now the title bar comes first, and the
+  keyboard does not listen to apps until 3 seconds after they open (in Manga: never; use its button). One size, no keyboard.
+
 ## 2026-12-26: Animations and battery
 
 - Redrawing a page while it moves gives 12 to 22 frames a second here. Moving an already drawn layer surface gives 60,

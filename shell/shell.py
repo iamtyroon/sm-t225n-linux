@@ -26,6 +26,7 @@ LOW, VERY_LOW, EMPTY = 15, 7, 2  # battery percent: warn, warn again, turn off b
 ROTATION = Path.home() / ".config/tablet-rotation"
 OSK = "sm.puri.OSK0"  # the on-screen keyboard
 OPEN_TIMEOUT = 90  # seconds before we admit an app isn't starting
+SETTLE = 3  # seconds in which an app that just opened may not bring up the keyboard
 
 
 class App:
@@ -68,6 +69,7 @@ class Shell(Gtk.Application):
         self.curtain = Slide(self.back, BAR, NAV)  # home keeps its size whatever else is on screen, so it needs no redrawing
         self.curtain.put(0)
         self.unfull = self.layer(Layer.Layer.OVERLAY, (edge.TOP, edge.RIGHT), -1)
+        self.a11y = Gio.Settings.new("org.gnome.desktop.a11y.applications")
         self.music = data.Music(self.music_changed)
         self.home = Home(self)
         self.sway = Sway(self.sway_event)
@@ -168,10 +170,12 @@ class Shell(Gtk.Application):
         if self.space != "home" and not any(w["ws"] == self.space for w in every):
             self.sway.do("workspace home")  # its last window closed
             return False
-        self.draw_head(here)
+        if here or self.sheet_kind != "opening":
+            self.draw_head(here)
         was, self.quiet = self.quiet, any(self.app_of(w).key == "manga" for w in here)
         if self.quiet and not was and self.typing:
             self.keyboard()
+        self.let_keys()
         self.keys_text.set_visible(self.quiet)
         full = any(w["full"] for w in here)
         if full and not self.unfull.get_visible():
@@ -218,6 +222,9 @@ class Shell(Gtk.Application):
         self.beside = beside
         if not have or app.key == "browser":  # browse.py restarts the browser to add a page
             self.say(app, f"Opening {app.name}\u2026", OPEN_TIMEOUT)
+            if not have:  # the title bar comes first, so the app starts at the size it keeps
+                self.draw_head([dict(app=app.window, id=0, pid=0, title=app.name)])
+            self.let_keys()
         try:
             info.launch_uris(list(files), None)
         except GLib.Error as err:
@@ -238,6 +245,8 @@ class Shell(Gtk.Application):
 
     def close(self, w):
         """Asks the app to close. If it's still there on a later tap it may be frozen, so offer to force it."""
+        if not w["id"]:
+            return self.go_home()  # the title bar of an app that is still opening
         if time.time() - self.closing.get(w["id"], time.time()) > 2:
             return self.force(w)
         self.closing.setdefault(w["id"], time.time())
@@ -463,6 +472,8 @@ class Shell(Gtk.Application):
         if self.sheet:
             if self.sheet_kind in ("drawer", "search") and self.typing:
                 self.keys(False)
+            if self.sheet_kind == "opening" and not self.queued:
+                self.queued = GLib.timeout_add(30, self.refresh)  # nothing may have opened: then the title bar goes again
             sheet, self.sheet, self.sheet_kind = self.sheet, None, None
             sheet.get_surface().set_input_region(cairo.Region())  # what's below can be touched right away
             sheet.slide.to(sheet.away, sheet.destroy, CLOSE)
@@ -716,14 +727,24 @@ class Shell(Gtk.Application):
         except GLib.Error as err:
             print("keyboard:", err.message, file=sys.stderr)
 
+    def let_keys(self):
+        """Apps bring up the keyboard as they open, some twice, and Komikku on every page. Hiding it again would flicker,
+        so it is told not to listen until the app has settled. The buttons work all the same."""
+        fresh = time.time() - (self.launched or 0) < SETTLE
+        listen = not (self.quiet or self.sheet_kind == "opening" or fresh)
+        if fresh:
+            GLib.timeout_add(SETTLE * 1000 + 100, self.let_keys)
+        if not os.environ.get("PREVIEW") and self.a11y.get_boolean("screen-keyboard-enabled") != listen:
+            self.a11y.set_boolean("screen-keyboard-enabled", listen)
+        return False
+
     def keyboard_moved(self, _bus, _name, _path, _iface, _signal, args):
         """The keyboard went up or down. While it's up, Back becomes Hide keys."""
         up = args.unpack()[1].get("Visible")
         if up is not None:
             self.typing = up
             asked, self.asked = self.asked, False
-            # an app that just opened (some ask twice), not someone about to type; Komikku even asks on every page
-            if up and not asked and (self.quiet or time.time() - (self.launched or 0) < 3):
+            if up and not asked and (self.quiet or time.time() - (self.launched or 0) < SETTLE):  # it asked before let_keys
                 return self.keyboard()
             self.b_back.set_visible(not up), self.b_hide.set_visible(up)
 
