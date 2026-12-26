@@ -2,6 +2,14 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-26: Komikku got stuck on MangaFire
+
+- Chapters neither opened nor downloaded, for ever. Komikku 51.8 reads this site through a hidden browser page. It waits without
+  a time limit for a page title that the site also changes, and loads the whole site (11 to 21 s here) for every chapter.
+- `komikku-fix.py` asks the page for its answer instead, keeps the page for the next chapter (1 to 3 s), tries twice, and
+  allows 20 s instead of 5 for slow connections. `PYTHONPATH` in a Flatpak override loads it, so updates don't remove it.
+- What stayed slow that evening was the internet line: 90 KB/s and 25 to 50 % loss, on the PC as well.
+
 ## 2026-12-26: Phone gestures, home pages, App Store, theme store
 
 - **The earlier "60 frames a second" was wrong.** The app drew 60, but the screen showed 23. The display driver waits for

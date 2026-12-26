@@ -28,6 +28,9 @@ gsettings set org.gnome.desktop.wm.preferences button-layout : # the shell has i
 # Komikku lists almost no sources until a language is chosen. Only until one is: its menu has the others.
 grep -qs servers-languages "$HOME/.var/app/info.febvre.Komikku/config/glib-2.0/settings/keyfile" ||
   flatpak run --command=gsettings info.febvre.Komikku set info.febvre.Komikku servers-languages "['en']" &
+fix="$HOME/.var/app/info.febvre.Komikku/config/tablet-fix" # keeps Komikku from getting stuck, see komikku-fix.py
+mkdir -p "$fix" && cp "$SHELL_DIR/komikku-fix.py" "$fix/sitecustomize.py"
+flatpak override --user --env=PYTHONPATH="$fix" info.febvre.Komikku
 flatpak override --user --filesystem=xdg-config/gtk-4.0:ro # lets Riff and Komikku use the theme colors
 dbus-update-activation-environment WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR XDG_DATA_DIRS \
   LIBGL_ALWAYS_SOFTWARE GSK_RENDERER PULSE_SERVER QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME QT_QUICK_CONTROLS_MOBILE \
