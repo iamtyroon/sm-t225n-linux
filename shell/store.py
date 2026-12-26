@@ -440,7 +440,17 @@ class Themes_:
         h = w * 5 // 8
         pic = Gtk.Picture(can_shrink=True, content_fit=Gtk.ContentFit.CONTAIN, can_target=False)
         pic.set_size_request(w, h)
-        draw = lambda pix: pic.set_paintable(thumbnail(t, pix, w, h))
+        turns = [0]
+
+        def draw(pix):
+            """In the background: a screen full of these takes a second or two."""
+            turns[0] += 1
+            mine = turns[0]
+
+            def work():
+                done = thumbnail(t, pix, w, h)
+                GLib.idle_add(lambda: mine == turns[0] and pic.set_paintable(done) and False)
+            self.s.pictures.pool.submit(work)
         if isinstance(wall, Path):
             key = CACHE / (hashlib.sha1(f"{wall}{wall.stat().st_mtime_ns}".encode()).hexdigest() + ".jpg")  # small copies: reading 40 full wallpapers takes seconds
 

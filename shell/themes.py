@@ -119,11 +119,11 @@ def clean(e):
 
 def installed():
     """{id: theme} with the ones that came with the tablet first."""
-    every = {k: v | dict(walls=[ASSETS / "wallpapers" / f"{w}.jpg" for w in v["wallpapers"]]) for k, v in json.loads((ASSETS / "theme.json").read_text(encoding="utf-8")).items()}
+    every = {k: v | dict(id=k, walls=[ASSETS / "wallpapers" / f"{w}.jpg" for w in v["wallpapers"]]) for k, v in json.loads((ASSETS / "theme.json").read_text(encoding="utf-8")).items()}
     for f in sorted(MINE.glob("*/theme.json")):
         try:
             t = json.loads(f.read_text(encoding="utf-8"))
-            every[f.parent.name] = t | dict(walls=sorted(f.parent.glob("*.jpg")), mine=True)
+            every[f.parent.name] = t | dict(id=f.parent.name, walls=sorted(f.parent.glob("*.jpg")), mine=True)
         except (OSError, ValueError):
             continue  # damaged: leave it out
     return every

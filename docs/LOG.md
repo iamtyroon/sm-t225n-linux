@@ -2,6 +2,14 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-26: Real icon packs
+
+- The drawn tiles with line icons looked bad. The app icons now come from Papirus, WhiteSur, Colloid and MacTahoe. Every
+  theme has one of them, colored to match: `shell/icons.py` replaces each color of an icon with the theme's color of a similar hue.
+- On the tablet, all 15 icons take 0.09 to 0.23 s to draw, once per size. A theme preview takes 0.08 to 0.13 s, so the store draws them in the background.
+- Apps from the App Store keep their own icon, on a tile.
+- Keiyoushi moved from Home to All apps. Manga (Komikku) stays on Home.
+
 ## 2026-12-26: Komikku got stuck on MangaFire
 
 - Chapters neither opened nor downloaded, for ever. Komikku 51.8 reads this site through a hidden browser page. It waits without

@@ -9,7 +9,11 @@ Checked on 2026-12-24. `scripts/fetch-upstream.sh` uses these exact versions.
 | [bkerler/mtkclient](https://github.com/bkerler/mtkclient) | Backup and restore | `f591dcffa90684ea6e6973c373dd06a8a0a5c640` | GPL-3.0 |
 | [Llucs/odin4](https://github.com/Llucs/odin4) | Writing the kernel from Linux | `7.3.1` | Apache-2.0 |
 | [wyzowl/sfx-kit](https://github.com/wyzowl/sfx-kit) | The sounds in the start-up animation | `1.0.0` | CC0-1.0 |
-| [lucide-icons/lucide](https://github.com/lucide-icons/lucide) | Icons | `1.96.0` | ISC |
+| [lucide-icons/lucide](https://github.com/lucide-icons/lucide) | Line icons | `1.96.0` | ISC |
+| [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) | App icons | `e37bfc318337` | GPL-3.0 |
+| [WhiteSur](https://github.com/vinceliuice/WhiteSur-icon-theme) | App icons | `73d8040da51a` | GPL-3.0 |
+| [Colloid](https://github.com/vinceliuice/Colloid-icon-theme) | App icons | `ceac6608ecd0` | GPL-3.0 |
+| [MacTahoe](https://github.com/vinceliuice/MacTahoe-icon-theme) | App icons | `839848b9a8a3` | GPL-3.0 |
 | [Suwayomi/Suwayomi-Server](https://github.com/Suwayomi/Suwayomi-Server) | Runs the [Keiyoushi](https://github.com/keiyoushi/extensions) extensions | `v2.4.2373` | MPL-2.0 |
 | [srnoth/galaxy-tab-a7-lite-lineageos](https://github.com/srnoth/galaxy-tab-a7-lite-lineageos) | Backup and flashing guide | `4fc50c40c2d2da0ead101d969a9d46d1b52c8fa9` | MIT |
 | [ArchFinder/SM-T225-Recoveries](https://github.com/ArchFinder/SM-T225-Recoveries) | Custom recovery | release `OrangeFoxR12v1` | GPL-3.0 |

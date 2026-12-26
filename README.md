@@ -23,6 +23,7 @@ Android replaced by postmarketOS with a light touch interface of our own, on a t
 - Phone gestures: swipe up for Home, hold for the open apps, along the bottom edge for the next app, in from a side for Back
 - Home pages with widgets (clock, calendar, weather, music, manga, drawing, websites, memory, battery), and a dock of recent apps
 - An App Store with the phone-friendly part of Flathub, about 430 apps built for this processor
+- App icons from four real icon packs, matched to each theme and drawn in its colors
 - A theme store: 23 themes included, about 250 more from the Omarchy community, or any Omarchy theme on GitHub
 - Slides that follow your finger at about 50 frames a second, without a graphics driver, sideways or upright
 - On-screen keyboard, PIN lock, night light, screenshots, idle clock
@@ -84,5 +85,5 @@ This is an unofficial project, not connected to Samsung, Spotify, Omarchy or pos
 
 Original work here is MIT (see [LICENSE](LICENSE)). `ui/` and the themes, icons and wallpapers in `shell/assets/` build on
 omarchy-phone and Omarchy (both MIT); see [ui/NOTICE.md](ui/NOTICE.md). The start-up sound is mixed from Wyzowl's SFX Kit (CC0). The line icons are from
-Lucide (ISC, `shell/assets/icons-LICENSE.txt`). Themes from the store belong to their makers; this repo only lists their colors and links. Everything in `kernel/` is GPL-2.0, like the kernel.
+Lucide (ISC, `shell/assets/icons-LICENSE.txt`). The app icons are from Papirus, WhiteSur, Colloid and MacTahoe (GPL-3.0, see [their folder](shell/assets/packs/README.md)). Themes from the store belong to their makers; this repo only lists their colors and links. Everything in `kernel/` is GPL-2.0, like the kernel.
 Most of the first patch there is the work of the SM-T220 port; see [SOURCES.md](docs/SOURCES.md).

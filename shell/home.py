@@ -16,7 +16,7 @@ FILE = Path(GLib.get_user_config_dir()) / "tablet-home.json"
 # widget: (name, columns, rows)
 WIDGETS = dict(clock=("Clock", 3, 2), calendar=("Calendar", 2, 2), weather=("Weather", 3, 2), search=("Search", 4, 1), browser=("Websites", 3, 2), music=("Now playing", 3, 2),
                manga=("Keep reading", 3, 2), sketch=("Last drawing", 3, 2), memory=("Memory", 2, 2), battery=("Battery", 2, 1))
-START = [[["widget", "clock"], ["widget", "weather"], ["widget", "calendar"], *(["app", a] for a in ("browser", "music", "manga", "sketch", "t3", "keiyoushi", "store", "themes", "notes", "calculator", "clock", "weather", "files", "terminal", "settings"))],
+START = [[["widget", "clock"], ["widget", "weather"], ["widget", "calendar"], *(["app", a] for a in ("browser", "music", "manga", "sketch", "t3", "store", "themes", "notes", "calculator", "clock", "weather", "files", "terminal", "settings"))],
          [["widget", w] for w in ("music", "manga", "memory", "browser", "sketch", "battery")]]
 TOP, FOOT, SIDE = 46, 150, 20  # room for the bar, the dock and the edges
 ART = 150

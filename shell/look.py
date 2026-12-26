@@ -4,13 +4,9 @@ from pathlib import Path
 import cairo
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Rsvg
 
-import themes
+import icons, themes
 
 LINES = json.loads((themes.ASSETS / "icons.json").read_text(encoding="utf-8"))
-# our own apps: (line icon, theme color)
-TILES = dict(browser=("globe", "blue"), music=("music", "green"), manga=("book-open", "red"), sketch=("brush", "orange"), t3=("message-square-code", "accent"),
-             keiyoushi=("library", "magenta"), notes=("notebook-pen", "yellow"), calculator=("calculator", "orange"), clock=("clock", "accent"), weather=("cloud-sun", "blue"),
-             terminal=("square-terminal", "dark"), themes=("palette", "magenta"), settings=("settings", "muted"), store=("shopping-bag", "accent"), files=("folder", "blue"), camera=("camera", "muted"))
 # GNOME apps only know nine accent colors; the nearest one is chosen
 ACCENTS = dict(blue="#3584e4", teal="#2190a4", green="#3a944a", yellow="#c88800", orange="#ed5b00", red="#e62d42", pink="#d56199", purple="#9141ac", slate="#6f8396")
 
@@ -92,9 +88,10 @@ class Look:
         return pic
 
     def app(self, icon, size):
-        """An app's icon on a rounded tile: one of ours by name, or whatever the app came with."""
+        """An app's icon: one of ours by name from the pack of the theme, or whatever the app came with, on a tile."""
         name = icon if isinstance(icon, str) else icon.to_string() if icon else ""
-        return self.image(self.drawn(("app", name, size), size, size, lambda cr: tile(cr, size, icon, self.colors, self.theme["mode"] == "dark")), size)
+        draw = (lambda cr: packed(cr, icon, 0, 0, size, self.theme)) if icons.has(icon) else lambda cr: tile(cr, size, icon, self.colors, self.theme["mode"] == "dark")
+        return self.image(self.drawn(("app", name, size), size, size, draw), size)
 
     def line(self, name, size=24, color="bright"):
         return self.image(self.drawn((name, size, color), size, size, lambda cr: symbol(cr, name, 0, 0, size, self.colors[color])), size)
@@ -123,37 +120,35 @@ def squircle(cr, x, y, s):
     cr.close_path()
 
 
-def symbol(cr, name, x, y, size, color, width=2):
-    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round">{LINES[name]}</svg>'
+def render(cr, svg, x, y, size):
     spot = Rsvg.Rectangle()
     spot.x, spot.y, spot.width, spot.height = x, y, size, size
     Rsvg.Handle.new_from_data(svg.encode()).render_document(cr, spot)
 
 
+def packed(cr, icon, x, y, size, theme):
+    """One of our icons. The packs leave some room around theirs; here the space is already there."""
+    more = size * .03
+    render(cr, icons.svg(icon, theme), x - more, y - more, size + 2 * more)
+
+
+def symbol(cr, name, x, y, size, color, width=2):
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round">{LINES[name]}</svg>'
+    render(cr, svg, x, y, size)
+
+
 def tile(cr, size, icon, k, dark):
     edge = max(1, size * .03)
     s = size - 2 * edge
-    if isinstance(icon, str) and icon in TILES:
-        name, color = TILES[icon]
-        base = {"dark": mix(k["bg"], "#000000", .45) if dark else k["bright"], "muted": mix(k["bg"], k["bright"], .5)}.get(color) or k[color]
-        shine = cairo.LinearGradient(0, edge, 0, edge + s)
-        for at, c in ((0, mix(base, "#ffffff", .2)), (1, mix(base, "#000000", .16))):
-            shine.add_color_stop_rgb(at, *(v / 255 for v in rgb(c)))
-        squircle(cr, edge, edge, s)
-        cr.set_source(shine)
-        cr.fill()
-        ink = "#ffffff" if themes.light(base) < .66 else mix(base, "#000000", .78)
-        symbol(cr, name, size * .24, size * .24, size * .52, ink)
+    squircle(cr, edge, edge, s)
+    paint(cr, mix(k["bg"], "#ffffff", .16) if dark else "#ffffff")
+    cr.fill()
+    pix = own_icon(icon, round(size * .74))
+    if pix:
+        Gdk.cairo_set_source_pixbuf(cr, pix, (size - pix.get_width()) / 2, (size - pix.get_height()) / 2)
+        cr.paint()
     else:
-        squircle(cr, edge, edge, s)
-        paint(cr, mix(k["bg"], "#ffffff", .16) if dark else "#ffffff")
-        cr.fill()
-        pix = own_icon(icon, round(size * .74))
-        if pix:
-            Gdk.cairo_set_source_pixbuf(cr, pix, (size - pix.get_width()) / 2, (size - pix.get_height()) / 2)
-            cr.paint()
-        else:
-            symbol(cr, "package", size * .24, size * .24, size * .52, k["bright"])
+        symbol(cr, "package", size * .24, size * .24, size * .52, k["bright"])
     squircle(cr, edge, edge, s)  # a thin bright edge, as if light falls on it
     cr.set_line_width(max(1, size * .015))
     cr.set_source_rgba(1, 1, 1, .13)
@@ -232,24 +227,13 @@ def thumbnail(theme, pix, w, h):
             rounded((x + 12) * u, (31 + i * 14) * u, long * u, 6 * u, 3 * u)
             paint(cr, c[color], 1 if i < 2 else .5)
             cr.fill()
-    names = ("blue", "green", "red", "orange", "yellow", "magenta", "accent")
-    for i, color in enumerate(names):  # the apps
-        base = c.get(color, c["accent"])
-        cr.save()
-        cr.translate((16 + i * 39.5) * u, 100 * u)
-        squircle(cr, 0, 0, 31 * u)
-        paint(cr, base)
-        cr.fill()
-        name = ("globe", "music", "book-open", "brush", "notebook-pen", "palette", "shopping-bag")[i]
-        symbol(cr, name, 7.5 * u, 7.5 * u, 16 * u, "#ffffff" if themes.light(base) < .66 else mix(base, "#000000", .78))
-        cr.restore()
+    for i, icon in enumerate(("browser", "music", "manga", "sketch", "notes", "weather", "settings")):
+        packed(cr, icon, (16 + i * 39.5) * u, 100 * u, 32 * u, theme)
     rounded(90 * u, h - 44 * u, 120 * u, 34 * u, 12 * u)  # the dock
     paint(cr, c["background"], .82)
     cr.fill()
-    for i, color in enumerate(("accent", "red", "green")):
-        squircle(cr, (101 + i * 35) * u, h - 39 * u, 24 * u)
-        paint(cr, c.get(color, c["accent"]))
-        cr.fill()
+    for i, icon in enumerate(("store", "files", "clock")):
+        packed(cr, icon, (101 + i * 35) * u, h - 40 * u, 26 * u, theme)
     surface.flush()
     return Gdk.MemoryTexture.new(w, h, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, GLib.Bytes.new(bytes(surface.get_data())), surface.get_stride())
 
