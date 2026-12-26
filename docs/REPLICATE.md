@@ -56,8 +56,8 @@ OUT=/root/tablet-out TIMEZONE=Europe/London sh scripts/build-image.sh
 
 Note both checksums that the build prints at the end.
 
-**Not rebuilt since the last changes.** We built and installed the full image once, then made later changes on the running
-tablet and copied them here. Rebuilding from this repo is still being checked.
+We built and installed the full image once, then made later changes on the running tablet. All our packages build with those
+changes (`build-image.sh packages`, 2026-12-26), but a **complete new image has not been made or installed since**.
 
 ## 3. Back up (Documented)
 

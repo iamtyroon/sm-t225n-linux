@@ -6,5 +6,5 @@ rc-update -q add gta7lite-screen default
 rc-update -q del sleep-inhibitor default 2>/dev/null # 16 MB to do what gta7lite-screen does itself
 # The charger never stops sending events, so waiting for them all would add two minutes to every start.
 mkdir -p /etc/conf.d; echo 'udev_settle_timeout="5"' > /etc/conf.d/udev-settle
-printf '[Daemon]\nTheme=watchdogs\n' > /etc/plymouth/plymouthd.conf
+mkdir -p /etc/plymouth; printf '[Daemon]\nTheme=watchdogs\n' > /etc/plymouth/plymouthd.conf
 exit 0
