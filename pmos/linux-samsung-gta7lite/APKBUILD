@@ -3,7 +3,7 @@
 maintainer="iamtyroon <105237183+iamtyroon@users.noreply.github.com>"
 pkgname=linux-samsung-gta7lite
 pkgver=4.19.325
-pkgrel=0
+pkgrel=1
 pkgdesc="Samsung Galaxy Tab A7 Lite LTE (SM-T225N) kernel"
 url="https://github.com/gta7lite/android_kernel_samsung_mt6765"
 arch="aarch64"

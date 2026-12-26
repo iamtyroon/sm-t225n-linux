@@ -2,6 +2,28 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-26: First look at the built image, in an emulator
+
+Our kernel, initramfs and image in QEMU on the PC, with a virtual 800x1340 screen and a fake touchscreen. Nothing was
+installed on a tablet. QEMU is many times slower than normal hardware, so compare the times only with each other.
+
+- Works: the interface starts by itself, touch lands correctly on the sideways panel in both directions, volume slider,
+  on-screen keyboard, idle clock, Rnote, Komikku and Angelfish. Riff reaches its login page. Music, manga and the
+  browser open together used about 590 MB.
+- OpenGL drawn by the processor is far too slow. Rnote needed over 3 minutes to open, and the browser used 7 minutes of
+  processor time without showing a page. With GTK's cairo and Qt's software drawing: about 25 seconds, and under 2
+  minutes with the page shown.
+- cairo drew Rnote's strokes as pink blocks because Rnote places them with a 4x4 matrix, which GTK treats as 3D.
+  `flat-strokes.c` turns those into 2D ones.
+- Rnote ignores fingers unless `touch-drawing` is on, and reads that only when it starts. This tablet has no pen sensor.
+- The idle clock could appear on top of an app if you touched the screen while it was still starting.
+- The firewall never started: `CONFIG_NF_TABLES_SET` was missing.
+- After `output * power off`, sway's `power on` mostly failed ("Backend commit failed") and left a black screen. Cause
+  not found. `screen.sh` switches the backlight instead, which is all our display driver does when it turns off. A touch
+  wakes the screen after idling; after the power button, only the button does. Tested with a stand-in for the backlight.
+- `pkill -f idle-clock.py` also hit swayidle, which has that name in its arguments and takes USR1 as "go idle now".
+- sway turns touch off when `map_to_output` names a screen that isn't there. Our display driver's is `DSI-1`.
+
 ## 2026-12-25: Stress test of the preview
 
 Run on the PC in a hidden copy with a fresh user. Nothing here was measured on a tablet.

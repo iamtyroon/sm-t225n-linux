@@ -6,8 +6,11 @@ cp "$SHELL_DIR/t3.desktop" "$SHELL_DIR/tablet-browser.desktop" "$HOME/.local/sha
 install -m 755 "$SHELL_DIR/browse.py" "$HOME/.local/bin/tablet-browse"
 printf '[Default Applications]\nx-scheme-handler/http=tablet-browser.desktop\nx-scheme-handler/https=tablet-browser.desktop\n' >"$HOME/.config/mimeapps.list"
 update-desktop-database "$HOME/.local/share/applications"
-# Rnote's pen strokes show as pink blocks with GTK's basic (cairo) drawing, so give it OpenGL.
-sed 's/^Exec=rnote/Exec=env GSK_RENDERER=gl rnote/' /usr/share/applications/com.github.flxzt.rnote.desktop \
+# Rnote's pen strokes show as pink blocks with GTK's basic (cairo) drawing, unless flat-strokes.so corrects them.
+# OpenGL also works, but without a graphics chip it needs minutes to open on the tablet.
+fix=/usr/lib/tablet-shell/flat-strokes.so
+[ -e "$fix" ] && fix="LD_PRELOAD=$fix" || fix=GSK_RENDERER=gl
+sed "s|^Exec=rnote|Exec=env $fix rnote|" /usr/share/applications/com.github.flxzt.rnote.desktop \
   >"$HOME/.local/share/applications/com.github.flxzt.rnote.desktop"
 # Without this, every app waits several seconds for a screen-sharing helper that cannot run here.
 mkdir -p "$HOME/.config/xdg-desktop-portal"
@@ -15,10 +18,12 @@ printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.Secret=gnome-keyri
   >"$HOME/.config/xdg-desktop-portal/portals.conf"
 # The keyboard comes up by itself when you type on the tablet. A PC has real keys, so there it waits for its button.
 gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled "$([ -n "${PREVIEW:-}" ] && echo false || echo true)"
+gsettings set com.github.flxzt.rnote touch-drawing true # no pen sensor here: a pen counts as a finger
 gsettings set org.gnome.desktop.wm.preferences button-layout : # the shell has its own Close button
 flatpak override --user --filesystem=xdg-config/gtk-4.0:ro # lets Riff and Komikku use the theme colors
 dbus-update-activation-environment WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR XDG_DATA_DIRS \
-  LIBGL_ALWAYS_SOFTWARE GSK_RENDERER PULSE_SERVER QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME QT_QUICK_CONTROLS_MOBILE
+  LIBGL_ALWAYS_SOFTWARE GSK_RENDERER PULSE_SERVER QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME QT_QUICK_CONTROLS_MOBILE \
+  QT_QUICK_BACKEND QTWEBENGINE_CHROMIUM_FLAGS
 # Riff waits forever without an unlocked keyring. The tablet logs in without a password, so its keyring opens
 # with a random one kept in this file: saved logins are only as safe as the tablet itself.
 key="$HOME/.local/state/keyring-key"
@@ -34,7 +39,9 @@ export IDLE_CLOCK="$SHELL_DIR/idle-clock.py"
 # Restarts a program whenever it stops, until sway itself is gone.
 keep() { while swaymsg -t get_version >/dev/null 2>&1; do "$@"; echo "$1 stopped, starting it again"; sleep 1; done; }
 keep env GTK_THEME=Adwaita:dark squeekboard &
-# after ten minutes the screen goes off
-[ -n "${PREVIEW:-}" ] || set -- timeout 600 'swaymsg "output * power off"' resume 'swaymsg "output * power on"'
-keep swayidle -w timeout "${IDLE_SECONDS:-120}" "$IDLE_CLOCK" "$@" &
+# A touch while the clock is still starting stops it (it ignores USR1 once it shows).
+# Only the clock may get USR1: swayidle takes it as "go idle now".
+# After ten minutes the screen goes off.
+[ -n "${PREVIEW:-}" ] || set -- timeout 600 "$SHELL_DIR/screen.sh off" resume "$SHELL_DIR/screen.sh on"
+keep swayidle timeout "${IDLE_SECONDS:-120}" "$IDLE_CLOCK" resume 'pkill -USR1 -f "^python3 .*idle-clock.py"' "$@" &
 keep env GDK_DEBUG=no-portals python3 "$SHELL_DIR/shell.py"

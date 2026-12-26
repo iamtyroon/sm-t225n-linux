@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Full-screen clock for an idle tablet. Swipe for the other face, tap or press a key to close.
 It only runs while it is showing, and redraws once a minute."""
-import calendar, ctypes, math, time
+import calendar, ctypes, math, signal, time
 from pathlib import Path
 
 ctypes.CDLL("libgtk4-layer-shell.so.0")  # must load before GTK
@@ -109,6 +109,7 @@ class Clock(Gtk.Application):
         keys.connect("key-pressed", lambda *_: self.quit() or True)
         win.add_controller(keys)
         win.present()
+        signal.signal(signal.SIGUSR1, signal.SIG_IGN)  # see session.sh
         self.schedule()
 
     def schedule(self):

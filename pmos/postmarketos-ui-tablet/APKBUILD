@@ -2,10 +2,10 @@
 maintainer="iamtyroon <105237183+iamtyroon@users.noreply.github.com>"
 pkgname=postmarketos-ui-tablet
 pkgver=1
-pkgrel=0
+pkgrel=2
 pkgdesc="Light tablet interface on sway"
 url="https://github.com/iamtyroon/sm-t225n-linux"
-arch="noarch"
+arch="aarch64"
 license="MIT"
 # interface; system services; apps
 depends="
@@ -22,14 +22,19 @@ depends="
 "
 _pmb_groups="audio input netdev plugdev seat video"
 install="$pkgname.post-install"
-source="shell.tar.gz tablet.desktop"
+source="shell.tar.gz tablet.desktop flat-strokes.c"
 builddir="$srcdir"
 options="!check pmb:default-openrc pmb:support-openrc"
+
+build() {
+	${CC:-gcc} $CFLAGS $LDFLAGS -shared -fPIC -o flat-strokes.so flat-strokes.c
+}
 
 package() {
 	mkdir -p "$pkgdir"/usr/share
 	cp -r "$srcdir"/shell "$pkgdir"/usr/share/tablet-shell
 	chmod +x "$pkgdir"/usr/share/tablet-shell/*.sh "$pkgdir"/usr/share/tablet-shell/idle-clock.py
+	install -Dm755 "$srcdir"/flat-strokes.so "$pkgdir"/usr/lib/tablet-shell/flat-strokes.so
 	install -d "$pkgdir"/usr/bin
 	ln -s ../share/tablet-shell/tablet-session.sh "$pkgdir"/usr/bin/tablet-session
 	install -Dm644 "$srcdir"/tablet.desktop "$pkgdir"/usr/share/wayland-sessions/tablet.desktop
