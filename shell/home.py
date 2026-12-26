@@ -92,6 +92,7 @@ class Home:
         def work():
             result = data.memory(pids)
             GLib.idle_add(self.draw_memory, result)
+            GLib.idle_add(lambda: pids != [w["pid"] for w in self.shell.windows] and self.measure() and False)  # changed meanwhile
         threading.Thread(target=work, daemon=True).start()
 
     def draw_memory(self, result):

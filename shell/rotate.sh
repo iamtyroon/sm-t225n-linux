@@ -7,7 +7,7 @@ last='' shown=''
 while sleep 0.8; do
   read -r lock 2>/dev/null <"$HOME/.config/tablet-rotation" || lock=''
   read -r light 2>/dev/null </sys/class/backlight/*/brightness || light=1
-  if [ "$lock" = off ] || [ "$light" = 0 ]; then last='' shown=''; continue; fi
+  if [ "$lock" = off ] || [ "$light" = 0 ]; then last='' shown=''; sleep 2; continue; fi
   read -r x y _ <"$sensor" || continue
   x=$((0x$x)) y=$((0x$y))
   [ $x -gt 2147483647 ] && x=$((x - 4294967296))

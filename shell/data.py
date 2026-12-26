@@ -59,12 +59,21 @@ def brightness():
     return _number("brightnessctl -m -c backlight", r"(\d+)%")
 
 
+def _system(name, path, iface, prop):
+    """A yes or no from a system service. Asking nmcli and bluetoothctl instead made quick settings 0.15 s slower."""
+    try:
+        return bool(Gio.bus_get_sync(Gio.BusType.SYSTEM).call_sync(name, path, "org.freedesktop.DBus.Properties", "Get", GLib.Variant("(ss)", (iface, prop)), None,
+                                                                   Gio.DBusCallFlags.NO_AUTO_START, 500).unpack()[0])
+    except GLib.Error:
+        return False
+
+
 def wifi_on():
-    return _output("nmcli radio wifi").strip() == "enabled"
+    return _system("org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager", "WirelessEnabled")
 
 
 def bluetooth_on():
-    return "Powered: yes" in _output("bluetoothctl show")
+    return _system("org.bluez", "/org/bluez/hci0", "org.bluez.Adapter1", "Powered")
 
 
 def online():
@@ -91,15 +100,15 @@ def memory(pids):
                     parent[int(d.name)] = int((d / "stat").read_text().rsplit(")", 1)[1].split()[1])
             except (OSError, IndexError):
                 continue
-    size = {p: _pss(p) for p in parent}
+    fake = os.environ.get("SHELL_TOTAL_MB")  # the PC preview counts its own programs against the tablet's memory
+    size = {p: _pss(p) for p in parent} if pids or fake else {}  # slow, so only when somebody wants to know
     apps = dict.fromkeys(pids, 0)
-    for p in parent:
+    for p in size:
         owner = p
         while owner in parent and owner not in apps:
             owner = parent[owner]
         if owner in apps:
             apps[owner] += size[p]
-    fake = os.environ.get("SHELL_TOTAL_MB")  # the PC preview counts its own programs against the tablet's memory
     if fake:
         used, total = sum(size.values()) // 1024, int(fake)
     else:

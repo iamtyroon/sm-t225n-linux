@@ -14,6 +14,7 @@ from gi.repository import Gdk, Gio, GioUnix, GLib, Gtk, Gtk4LayerShell as Layer
 import data
 from home import Home
 from look import THEMES, Look
+from motion import CLOSE, Slide
 from sway import Sway
 from widgets import box, button, clear, label
 
@@ -50,6 +51,7 @@ class Shell(Gtk.Application):
         self.closing = {}  # windows asked to close, and when
         self.typing, self.warned, self.awake = False, 100, None
         self.launched = self.night = None
+        self.leaving = False  # home is sliding over an app
         self.quiet = self.asked = False  # this app may not bring up the keyboard; the button did
 
     # ---------- start ----------
@@ -62,7 +64,9 @@ class Shell(Gtk.Application):
         self.bar = self.layer(Layer.Layer.TOP, (edge.TOP, edge.LEFT, edge.RIGHT), BAR)
         self.nav = self.layer(Layer.Layer.TOP, (edge.BOTTOM, edge.LEFT, edge.RIGHT), NAV)
         self.head = self.layer(Layer.Layer.TOP, (edge.TOP, edge.LEFT, edge.RIGHT), HEAD)
-        self.back = self.layer(Layer.Layer.BOTTOM, (edge.TOP, edge.BOTTOM, edge.LEFT, edge.RIGHT), 0)
+        self.back = self.layer(Layer.Layer.BOTTOM, (edge.TOP, edge.BOTTOM, edge.LEFT, edge.RIGHT), -1)
+        self.curtain = Slide(self.back, BAR, NAV)  # home keeps its size whatever else is on screen, so it needs no redrawing
+        self.curtain.put(0)
         self.unfull = self.layer(Layer.Layer.OVERLAY, (edge.TOP, edge.RIGHT), -1)
         self.music = data.Music(self.music_changed)
         self.home = Home(self)
@@ -164,7 +168,6 @@ class Shell(Gtk.Application):
         if self.space != "home" and not any(w["ws"] == self.space for w in every):
             self.sway.do("workspace home")  # its last window closed
             return False
-        self.home.page.set_visible(self.space == "home")
         self.draw_head(here)
         was, self.quiet = self.quiet, any(self.app_of(w).key == "manga" for w in here)
         if self.quiet and not was and self.typing:
@@ -199,13 +202,14 @@ class Shell(Gtk.Application):
     def open(self, app, *files, beside=False):
         """Go to the app if it's open, else start it."""
         self.close_sheet()
+        self.home_landed()
         if app.key == "themes":
             return self.themes()
         have = next((w for w in self.windows if self.app_of(w).key == app.key), None)
         if have and beside and have["ws"] != self.space:
             return self.sway.do(f'[con_id={have["id"]}] move container to workspace {self.space}; [con_id={have["id"]}] focus')
         if have:
-            self.sway.do(f'[con_id={have["id"]}] focus')
+            self.reveal(have)
             if not files:
                 return
         info = GioUnix.DesktopAppInfo.new(app.desktop + ".desktop")
@@ -229,6 +233,7 @@ class Shell(Gtk.Application):
 
     def opened(self):
         if self.sheet_kind == "opening":
+            self.sheet.away = -self.room()  # on in the same direction, off the app
             self.close_sheet()
 
     def close(self, w):
@@ -251,14 +256,51 @@ class Shell(Gtk.Application):
         ask.set_valign(Gtk.Align.CENTER)
         self.show(ask, "force", "dim")
 
+    def room(self):
+        """The height between the bars."""
+        return self.shape()[1] - BAR - NAV
+
     def go_home(self):
+        """Home slides up over the app."""
         self.close_sheet()
-        self.sway.do("fullscreen disable; workspace home")
+        if self.space == "home" and not self.leaving:
+            return
+        self.lift_home()
+        self.curtain.to(0, self.home_landed)
+
+    def lift_home(self):
+        if not self.leaving:
+            self.leaving = True
+            self.sway.do("fullscreen disable")
+            self.curtain.put(self.room())
+            Layer.set_layer(self.back, Layer.Layer.TOP)
+
+    def home_landed(self):
+        """Now it can take its normal place, below the apps."""
+        if self.leaving:
+            self.leaving = False
+            self.sway.do("workspace home")
+            self.curtain.put(0)
+            Layer.set_layer(self.back, Layer.Layer.BOTTOM)
+
+    def home_dropped(self):
+        """The finger let go too early: back to the app."""
+        self.leaving = False
+        Layer.set_layer(self.back, Layer.Layer.BOTTOM)
+        self.curtain.put(0)
+
+    def reveal(self, w):
+        """From home to an app that is already open: home slides down, off the app."""
+        if self.space != "home":
+            return self.sway.do(f'[con_id={w["id"]}] focus')
+        Layer.set_layer(self.back, Layer.Layer.TOP)
+        self.sway.do(f'[con_id={w["id"]}] focus')
+        self.curtain.to(self.room(), self.home_dropped, CLOSE)
 
     def go_back(self):
         if self.typing:
             return self.keyboard()
-        self.close_sheet() if self.sheet else self.sway.do("workspace home")
+        self.close_sheet() if self.sheet else self.go_home()
 
     # ---------- bars ----------
     def build_bar(self):
@@ -270,7 +312,7 @@ class Shell(Gtk.Application):
         bar.set_start_widget(box(button(self.look.line("omarchy", 19), self.menu, tip="Menu"), self.when))
         bar.set_end_widget(box(button(box(self.look.line("keypad", 20), self.keys_text, gap=8), self.keyboard, tip="Show or hide the keyboard"), button(self.status, self.quick, tip="Quick settings")))
         self.bar.set_child(bar)
-        self.swipe(bar, 1, lambda: self.sheet_kind == "quick" or self.quick())
+        self.pull(bar, 1, self.pull_quick)
 
     def draw_bar(self):
         now = time.localtime()
@@ -294,7 +336,7 @@ class Shell(Gtk.Application):
         bar.set_center_widget(self.dock)
         bar.set_end_widget(box(nav("search", "Search", lambda: self.toggle("search", self.drawer, True)), nav("apps", "All apps", lambda: self.toggle("drawer", self.drawer)), gap=4))
         self.nav.set_child(bar)
-        self.swipe(bar, -1, self.go_home)
+        self.pull(bar, -1, self.pull_home)
 
     def swipe(self, widget, way, act):
         """Runs act once on a swipe down (way 1) or up (way -1) that starts on widget, even on one of its buttons."""
@@ -308,6 +350,53 @@ class Shell(Gtk.Application):
         g.connect("drag-begin", lambda g, *_: setattr(g, "done", None))
         g.connect("drag-update", moved)
         widget.add_controller(g)
+
+    def pull(self, widget, way, begin):
+        """A slide that follows the finger, down (way 1) or up (way -1). begin gives (follow, end), or nothing."""
+        hand = {}
+
+        def moved(g, x, y):
+            if "end" not in hand and "no" not in hand and y * way > 12 and abs(y) > 1.5 * abs(x):
+                g.set_state(Gtk.EventSequenceState.CLAIMED)  # so the button under the finger isn't pressed too
+                pair = begin()
+                hand.update(dict(zip(("follow", "end"), pair)) if pair else {"no": True})
+            if "end" in hand:
+                hand["turned"] = (y - hand.get("y", y)) * way < -2  # moving back at the end means never mind
+                hand["y"] = y
+                hand["follow"](y)
+
+        def ended(_g, *_):
+            if "end" in hand:
+                hand["end"](hand["y"] * way > 50 and not hand["turned"])
+            hand.clear()
+        g = Gtk.GestureDrag(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        g.connect("drag-begin", lambda *_: hand.clear())
+        g.connect("drag-update", moved)
+        g.connect("drag-end", ended)
+        g.connect("cancel", ended)
+        widget.add_controller(g)
+
+    def pull_quick(self):
+        if self.sheet_kind != "quick":
+            self._quick()
+        return self.pull_sheet()
+
+    def pull_sheet(self):
+        """The sheet that is just appearing follows the finger, from outside the screen to its place."""
+        sheet, out = self.sheet, self.sheet.away
+        inside = lambda y: min(0, out + y) if out < 0 else max(0, out + y)
+        return lambda y: sheet.slide.put(inside(y)), lambda ok: self.sheet is sheet and (sheet.slide.to(0) if ok else self.close_sheet())
+
+    def pull_home(self):
+        if self.sheet:
+            return self.close_sheet()
+        if self.space == "home":
+            self.drawer()
+            self.sheet_kind = "drawer"
+            return self.pull_sheet()
+        room = self.room()
+        self.lift_home()
+        return lambda y: self.curtain.put(max(0, room + y)), lambda ok: self.curtain.to(0, self.home_landed) if ok else self.curtain.to(room, self.home_dropped, CLOSE)
 
     def draw_nav(self):
         clear(self.dock)
@@ -348,9 +437,9 @@ class Shell(Gtk.Application):
         self.head.set_child(row)
 
     # ---------- pages that cover the app: search, all apps, open apps, quick settings, themes ----------
-    def show(self, child, kind, cls="", keys=False):
-        self.close_sheet()
-        edge = Layer.Edge
+    def show(self, child, kind, cls="", keys=False, away=None):
+        """Slides a page in from away, below the screen if not given. A page that replaces another just takes its place."""
+        old, edge = self.sheet, Layer.Edge
         w = self.layer(Layer.Layer.TOP, (edge.TOP, edge.BOTTOM, edge.LEFT, edge.RIGHT), 0)
         Layer.set_keyboard_mode(w, Layer.KeyboardMode.EXCLUSIVE if keys else Layer.KeyboardMode.NONE)
         child.set_hexpand(True)
@@ -360,13 +449,23 @@ class Shell(Gtk.Application):
         esc.connect("key-pressed", lambda _c, key, *_: key == Gdk.KEY_Escape and (self.close_sheet() or True))
         w.add_controller(esc)
         self.sheet, self.sheet_kind = w, kind
+        w.slide, w.away = Slide(w), away or self.room()
+        if not old:
+            w.slide.put(w.away)
         w.present()
+        if old:
+            GLib.timeout_add(150, lambda: old.destroy())  # once the new one is drawn
+        else:
+            w.slide.to(0)
         self.b_back.set_sensitive(True)
 
     def close_sheet(self):
         if self.sheet:
+            if self.sheet_kind in ("drawer", "search") and self.typing:
+                self.keys(False)
             sheet, self.sheet, self.sheet_kind = self.sheet, None, None
-            sheet.destroy()
+            sheet.get_surface().set_input_region(cairo.Region())  # what's below can be touched right away
+            sheet.slide.to(sheet.away, sheet.destroy, CLOSE)
             self.b_back.set_sensitive(self.space != "home")
 
     def toggle(self, kind, show, *args):
@@ -390,8 +489,9 @@ class Shell(Gtk.Application):
 
         def typed(_):
             flow.invalidate_filter()
-            find.get_delegate().grab_focus_without_selecting()
             text = find.get_text().strip()
+            if text:
+                find.get_delegate().grab_focus_without_selecting()
             web.set_label(f"Search the web for \u201c{text}\u201d")
             web.set_visible(bool(text) and not beside)
 
@@ -406,12 +506,19 @@ class Shell(Gtk.Application):
         find.connect("activate", go)
         find.set_search_delay(0)
         scroll = Gtk.ScrolledWindow(child=flow, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
-        self.show(box(find, web, scroll, vertical=True, gap=14), "drawer", "sheet", keys=True)
+        page = box(find, web, scroll, vertical=True, gap=14)
+        self.show(page, "drawer", "sheet", keys=True)
         find.set_key_capture_widget(self.sheet)  # typing starts a search without tapping the box first
-        if typing:
+        if typing:  # the keyboard only comes by itself the first time
             find.grab_focus()
-        else:
-            self.sheet.set_focus(None)
+            self.keys(True)
+        else:  # GTK would focus the search box, and the keyboard would come up
+            page.set_focusable(True)
+            page.grab_focus()
+            self.launched = time.time() - 2
+            tap = Gtk.GestureClick(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+            tap.connect("pressed", lambda *_: self.keys(True))
+            find.add_controller(tap)
 
     def search_web(self, text):
         self.browse(text if "." in text and " " not in text else "https://duckduckgo.com/?q=" + GLib.uri_escape_string(text, None, True))
@@ -458,16 +565,17 @@ class Shell(Gtk.Application):
         page.set_size_request(PANEL, -1)
         page.set_valign(Gtk.Align.START)
         page.set_halign(Gtk.Align.END)
-        self.show(page, "quick")
+        self.show(page, "quick", away=-page.measure(Gtk.Orientation.VERTICAL, PANEL)[1])
+        sheet = self.sheet
+        self.pull(page, -1, lambda: (lambda y: sheet.slide.put(min(0, y)), lambda ok: self.sheet is sheet and (self.close_sheet() if ok else sheet.slide.to(0))))
         away = Gtk.GestureClick()
         away.connect("released", lambda _g, _n, x, y: self.sheet and (x < self.sheet.get_width() - PANEL or y > page.get_height()) and self.close_sheet())
         self.sheet.add_controller(away)
 
     def switch(self, command):
         """Turns a radio on or off, then draws quick settings again with the new state."""
-        self.close_sheet()
         try:
-            Gio.Subprocess.new(command.split(), Gio.SubprocessFlags.STDOUT_SILENCE).wait_async(None, lambda *_: self.sheet or self.quick())
+            Gio.Subprocess.new(command.split(), Gio.SubprocessFlags.STDOUT_SILENCE).wait_async(None, lambda *_: self.sheet_kind == "quick" and self._quick())
         except GLib.Error as err:
             self.tell("That didn't work", err.message)
 
@@ -499,7 +607,7 @@ class Shell(Gtk.Application):
         now = self.minutes()
         SCREEN_OFF_FILE.write_text(str(SCREEN_OFF[(SCREEN_OFF.index(now) + 1) % len(SCREEN_OFF)] if now in SCREEN_OFF else 10))
         subprocess.Popen(["pkill", "-x", "swayidle"])  # session.sh starts it again with the new time
-        self.close_sheet(), self.quick()
+        self._quick()
 
     @staticmethod
     def has_pin():
@@ -542,7 +650,7 @@ class Shell(Gtk.Application):
 
         def press(method):
             self.music.do(method)
-            GLib.timeout_add(500, lambda: self.sheet_kind == "quick" and (self.close_sheet(), self.quick()) and False)
+            GLib.timeout_add(500, lambda: self.sheet_kind == "quick" and self._quick() and False)
         key = lambda icon, text, method: button(self.look.line(icon, 24), lambda: press(method), "pl", tip=text)
         return [box(box(label(song["title"], "b", cut=True), label(song["artist"], "muted", cut=True), vertical=True, gap=2, grow=True), key("prev", "Previous", "Previous"),
                     key("pause" if song["playing"] else "play", "Play or pause", "PlayPause"), key("next", "Next", "Next"), gap=8)]
@@ -571,8 +679,7 @@ class Shell(Gtk.Application):
     def auto_turn(self):
         """rotate.sh reads this file."""
         ROTATION.write_text("off\n" if self.turns_itself() else "on\n")
-        self.close_sheet()
-        self.quick()
+        self._quick()
 
     def turn(self):
         """A quarter turn by hand, which also stops the tablet from turning by itself."""
@@ -600,9 +707,12 @@ class Shell(Gtk.Application):
 
     def keyboard(self):
         """Show the on-screen keyboard, or hide it if it's up."""
-        self.asked = not self.typing
+        self.keys(not self.typing)
+
+    def keys(self, up):
+        self.asked = up
         try:
-            self.music.bus.call_sync(OSK, "/sm/puri/OSK0", OSK, "SetVisible", GLib.Variant("(b)", (not self.typing,)), None, 0, 1000, None)
+            self.music.bus.call_sync(OSK, "/sm/puri/OSK0", OSK, "SetVisible", GLib.Variant("(b)", (up,)), None, 0, 1000, None)
         except GLib.Error as err:
             print("keyboard:", err.message, file=sys.stderr)
 

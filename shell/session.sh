@@ -12,6 +12,9 @@ fix=/usr/lib/tablet-shell/flat-strokes.so
 [ -e "$fix" ] && fix="LD_PRELOAD=$fix" || fix=GSK_RENDERER=gl
 sed "s|^Exec=rnote|Exec=env $fix rnote|" /usr/share/applications/com.github.flxzt.rnote.desktop \
   >"$HOME/.local/share/applications/com.github.flxzt.rnote.desktop"
+# The file indexer. Nothing here searches with it, and it would read every file.
+mkdir -p "$HOME/.local/share/dbus-1/services"
+printf '[D-BUS Service]\nName=org.freedesktop.LocalSearch3\nExec=/bin/false\n' >"$HOME/.local/share/dbus-1/services/org.freedesktop.LocalSearch3.service"
 # Without this, every app waits several seconds for a screen-sharing helper that cannot run here.
 mkdir -p "$HOME/.config/xdg-desktop-portal"
 printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.Secret=gnome-keyring\norg.freedesktop.impl.portal.ScreenCast=none\norg.freedesktop.impl.portal.Screenshot=none\n' \
