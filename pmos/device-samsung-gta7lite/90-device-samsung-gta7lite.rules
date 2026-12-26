@@ -1,4 +1,4 @@
 # Let the person using the tablet change the brightness
 SUBSYSTEM=="backlight", ACTION=="add", RUN+="/bin/chgrp video /sys$devpath/brightness", RUN+="/bin/chmod g+w /sys$devpath/brightness"
-# Accelerometer on, five times a second, and readable for auto-rotate
-SUBSYSTEM=="sensor", KERNEL=="m_acc_misc", ACTION=="add", ATTR{accbatch}="0,0,200000000,0", ATTR{accactive}="1", RUN+="/bin/chmod a+r /sys/bus/platform/drivers/gsensor/sensordata"
+# Accelerometer on and readable for auto-rotate. It may keep its own reports for an hour: they woke the tablet 250 times a second
+SUBSYSTEM=="sensor", KERNEL=="m_acc_misc", ACTION=="add", ATTR{accbatch}="0,0,1000000000,3600000000000", ATTR{accactive}="1", RUN+="/bin/chmod a+r /sys/bus/platform/drivers/gsensor/sensordata"

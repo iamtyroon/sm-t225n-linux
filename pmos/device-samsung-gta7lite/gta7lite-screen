@@ -1,0 +1,45 @@
+#!/bin/sh
+# Saves power while the screen is off. screen.sh writes "off" or "on" to the pipe below.
+# Off: the panel, display chip and touch go off too (without this only the backlight does), and the accelerometer.
+# A minute later the tablet sleeps, and only the Power button wakes it. Wi-Fi is off meanwhile, because the chip wakes the
+# tablet three times a second. It stays awake while charging, playing sound, downloading, updating or used over SSH.
+PIPE=/run/gta7lite-screen
+LIGHT=$(echo /sys/class/backlight/*/brightness)
+SENSOR=/sys/class/sensor/m_acc_misc
+GRACE=60 BUSY=300000 # seconds, and bytes received in 20 seconds
+
+rm -f $PIPE; mkfifo -m 660 $PIPE; chgrp video $PIPE
+exec 3<>$PIPE
+wifi='' word=''
+
+heard() { read -r -t "$1" word <&3; } # a new word within so many seconds?
+received() { cat /sys/class/net/wlan0/statistics/rx_bytes 2>/dev/null || echo 0; }
+busy() {
+  [ "$(cat /sys/class/power_supply/usb/online /sys/class/power_supply/ac/online | tr -d '\n')" != 00 ] ||
+    grep -qs RUNNING /proc/asound/card*/pcm*p/sub*/status || pgrep -f 'sshd-session.*@' >/dev/null || pgrep -x 'apk|flatpak' >/dev/null
+}
+rest() { # until a word comes
+  heard $GRACE && return
+  while :; do
+    if [ -z "$wifi" ]; then
+      before=$(received)
+      heard 20 && return
+      [ $(($(received) - before)) -lt $BUSY ] || continue
+    fi
+    if busy; then wifi_back; heard 20 && return; continue; fi
+    if [ -z "$wifi" ] && [ "$(nmcli radio wifi)" = enabled ]; then nmcli radio wifi off; wifi=on; heard 2 && return; fi
+    echo mem 2>/dev/null >/sys/power/state # refused when a timer is about to end; then it is tried again
+    heard 2 && return
+  done
+}
+wifi_back() { [ -z "$wifi" ] || nmcli radio wifi on; wifi=''; }
+
+while :; do
+  [ -n "$word" ] || heard 86400 || continue
+  case $word in
+    off) echo 0 >$SENSOR/accactive; echo 4 >/sys/class/graphics/fb0/blank; word=''; rest ;;
+    on) echo 0 >/sys/class/graphics/fb0/blank
+      light=$(cat "$LIGHT"); [ "$light" = 0 ] || echo "$light" >"$LIGHT" # one set while the panel was off got lost
+      echo 0,0,1000000000,3600000000000 >$SENSOR/accbatch; echo 1 >$SENSOR/accactive; word=''; wifi_back ;;
+  esac
+done

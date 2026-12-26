@@ -1,0 +1,6 @@
+#!/sbin/openrc-run
+description="Power saving while the screen is off"
+supervisor=supervise-daemon
+command=/usr/bin/gta7lite-screen
+respawn_delay=3
+depend() { need localmount; after udev networkmanager; before tinydm; }

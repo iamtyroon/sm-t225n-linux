@@ -2,6 +2,23 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-26: Animations and battery
+
+- Redrawing a page while it moves gives 12 to 22 frames a second here. Moving an already drawn layer surface gives 60,
+  even full screen. `motion.py` does only that: quick settings, All apps and home follow the finger, and home slides over
+  an app. A slide costs about 0.35 s of processor time in total, and nothing runs in between.
+- The on-screen keyboard came up for Search only the first time after a start. Search now asks for it itself.
+- Screen off used to turn off only the backlight. `echo 4 > /sys/class/graphics/fb0/blank` also powers down the panel, the
+  display chip and touch, and comes back in 0.2 s.
+- Deep sleep (`mem`) works, and display and Wi-Fi come back. Wi-Fi ended each sleep after a third of a second, so it is
+  switched off for the sleep and is back 4 to 6 seconds after waking. A charger wakes the tablet every 10 seconds.
+  `gta7lite-screen` does all this one minute after the screen goes off. Tested with a clock alarm; not yet with the Power
+  button, nor how long a charge lasts.
+- The accelerometer sent 250 reports a second that nobody read. Asked to hold them for an hour it sends none, and
+  `sensordata` stays live. Order matters: `accbatch`, then `accactive`.
+- The sound chip now powers down after 10 quiet seconds. The file indexer and `sleep-inhibitor` (16 MB) are off.
+- Idle with the screen on: 1 % processor use; the interface takes about 90 MB.
+
 ## 2026-12-26: Keiyoushi and the Watch Dogs start-up animation
 
 - New app Keiyoushi: Suwayomi with Mihon's extensions (1,804 listed). The server starts with the window and stops when it
