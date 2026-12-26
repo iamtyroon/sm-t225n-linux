@@ -24,6 +24,11 @@ installed on a tablet. QEMU is many times slower than normal hardware, so compar
 - `pkill -f idle-clock.py` also hit swayidle, which has that name in its arguments and takes USR1 as "go idle now".
 - sway turns touch off when `map_to_output` names a screen that isn't there. Our display driver's is `DSI-1`.
 
+- The image also starts from inside a 22 GB partition named `userdata`, as on the tablet. The partition grew but its file
+  system did not. `resize2fs /dev/loop0p2` on the running system fixed that in 4 seconds.
+- The owner decided to install without a partition backup (stage 2). Stock firmware can bring Android back, but not the
+  IMEI and calibration partitions, so nothing may write to those.
+
 ## 2026-12-25: Stress test of the preview
 
 Run on the PC in a hidden copy with a fresh user. Nothing here was measured on a tablet.
