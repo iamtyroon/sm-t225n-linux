@@ -10,4 +10,6 @@ export XDG_DATA_DIRS=$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/e
 export PATH=$HOME/.local/bin:$PATH
 mkdir -p "$HOME/.config" "$HOME/.local/state"
 [ -e "$HOME/.config/tablet-output.conf" ] || echo '# empty: the normal direction' >"$HOME/.config/tablet-output.conf"
+# the driver starts at 0, which the power button would take for "off"
+[ "$(brightnessctl -c backlight get)" != 0 ] || brightnessctl -q -c backlight set 60%
 exec dbus-run-session -- sway -c "$SHELL_DIR/sway.conf" >"$HOME/.local/state/tablet-session.log" 2>&1

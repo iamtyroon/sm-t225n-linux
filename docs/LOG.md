@@ -2,6 +2,36 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-26: Installed on the tablet
+
+The owner unlocked the bootloader (this erased the tablet) and we installed our image without a backup.
+
+How it went in:
+
+1. Warning screen: restart with the cable in the PC and hold both volume buttons. A *long* press of Volume Up there
+   unlocks; a short one goes to download mode.
+2. `odin4` 7.3.1 (open source, built from source on Alpine) in WSL, through `usbipd-win`. That needs WSL's NAT network
+   mode. `--check-only` first, then OrangeFox and a vbmeta with verification off. Android then restarted in a loop,
+   and OrangeFox was never seen running.
+3. `boot.img` written the same way. With no system found, our initramfs opened a shell over USB (serial and network),
+   so no custom recovery was needed. The image went over the USB network into `userdata` (`nc` into `dd`, 6 minutes)
+   and was read back: same checksum.
+4. First start reached our home screen. `resize2fs` then made all 20.9 GB usable.
+
+Works: screen, touch (by the owner's finger), Wi-Fi (joined WPA2, 10 of 10 pings), SSH over USB and Wi-Fi, brightness,
+light off and on with `screen.sh`, theme change, notifications. Uses about 0.6 to 0.7 GB with Home open.
+
+Fixed:
+
+- USB network: replies after the first were corrupt, and carried kernel memory. The driver says it can send fragments but
+  only sends the first part (`0003-usb-network-send-whole-packets.patch`).
+- Wi-Fi: the driver drops WPA2 during the password check when PMF is offered. Turned off for `wlan0`.
+- Battery showed -1%: the percentage comes from a program only Android has. Now estimated from the voltage.
+- The backlight reports 0 at start, which the power button took for "off".
+
+Not yet confirmed: sound (the player ran; nobody has said they heard it), Bluetooth pairing, the volume and power buttons
+themselves, how long apps take to start, video, Spotify, battery life, sleep, repeated cold starts.
+
 ## 2026-12-26: First look at the built image, in an emulator
 
 Our kernel, initramfs and image in QEMU on the PC, with a virtual 800x1340 screen and a fake touchscreen. Nothing was

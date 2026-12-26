@@ -39,6 +39,7 @@ export IDLE_CLOCK="$SHELL_DIR/idle-clock.py"
 # Restarts a program whenever it stops, until sway itself is gone.
 keep() { while swaymsg -t get_version >/dev/null 2>&1; do "$@"; echo "$1 stopped, starting it again"; sleep 1; done; }
 keep env GTK_THEME=Adwaita:dark squeekboard &
+command -v mako >/dev/null && keep mako & # notifications
 # A touch while the clock is still starting stops it (it ignores USR1 once it shows).
 # Only the clock may get USR1: swayidle takes it as "go idle now".
 # After ten minutes the screen goes off.

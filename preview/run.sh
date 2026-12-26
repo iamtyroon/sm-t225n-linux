@@ -22,7 +22,7 @@ mkdir -p /run/dbus && [ -e /run/dbus/system_bus_socket ] || { dbus-uuidgen --ens
 exec su tablet -c "
   cd ~
   export PATH=/home/tablet/.local/bin:/usr/local/bin:/usr/bin:/bin # not the PC's own PATH: searching Windows folders is very slow
-  export PREVIEW=1 SHELL_TOTAL_MB=2757 POWER_OFF='swaymsg exit' IDLE_SECONDS=${IDLE_SECONDS:-120}
+  export PREVIEW=1 SHELL_TOTAL_MB=2757 POWER_OFF='swaymsg exit' RESTART='swaymsg exit' IDLE_SECONDS=${IDLE_SECONDS:-120}
   export SHELL_DIR=$RUN/shell SHELL_OUTPUT_CONF=$RUN/output.conf XDG_RUNTIME_DIR=$RUN
   export WLR_BACKENDS=$BACKEND WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=cairo QT_QUICK_BACKEND=software QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu
   export XDG_CURRENT_DESKTOP=sway:GNOME XDG_SESSION_TYPE=wayland QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=kde QT_QUICK_CONTROLS_MOBILE=1

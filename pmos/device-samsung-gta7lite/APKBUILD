@@ -1,7 +1,7 @@
 maintainer="iamtyroon <105237183+iamtyroon@users.noreply.github.com>"
 pkgname=device-samsung-gta7lite
 pkgver=1
-pkgrel=0
+pkgrel=1
 pkgdesc="Samsung Galaxy Tab A7 Lite LTE (SM-T225N)"
 url="https://github.com/iamtyroon/sm-t225n-linux"
 arch="aarch64"
@@ -19,6 +19,7 @@ makedepends="devicepkg-dev"
 install="$pkgname.post-install"
 source="
 	deviceinfo
+	50-gta7lite.conf
 	kernel-cmdline.conf
 	90-device-samsung-gta7lite.rules
 	gta7lite-bt
@@ -42,6 +43,7 @@ package() {
 	for i in wmt bt sound; do
 		install -Dm755 "$srcdir"/gta7lite-$i.initd "$pkgdir"/etc/init.d/gta7lite-$i
 	done
+	install -Dm644 "$srcdir"/50-gta7lite.conf "$pkgdir"/etc/NetworkManager/conf.d/50-gta7lite.conf
 	install -Dm644 "$srcdir"/speakers.pa "$pkgdir"/etc/pulse/speakers.pa
 	install -Dm644 "$srcdir"/logind.conf "$pkgdir"/etc/elogind/logind.conf.d/50-gta7lite.conf
 	install -Dm644 "$srcdir"/sshd.conf "$pkgdir"/etc/ssh/sshd_config.d/10-gta7lite.conf

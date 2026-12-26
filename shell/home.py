@@ -20,10 +20,10 @@ class Home:
     def build(self):
         s, look = self.shell, self.shell.look
         main = {a.key: a for a in s.apps}
-        self.time, self.date = label("", "time shade"), label("", "date shade")
+        self.time, self.date = label("", "time"), label("", "date")
         for l in (self.time, self.date):
             l.set_xalign(0)
-        clock = button(box(self.time, self.date, vertical=True), lambda: s.open(main["clock"]), tip="Open Clock")
+        clock = button(box(self.time, self.date, vertical=True), lambda: s.open(main["clock"]), "when", tip="Open Clock")
         clock.set_valign(Gtk.Align.START)
         gap = box()
         gap.set_vexpand(True)

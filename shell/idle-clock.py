@@ -9,17 +9,12 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import GLib, Gtk, Gtk4LayerShell as Layer
+from data import battery
 
 FACE_FILE = Path(GLib.get_user_state_dir()) / "idle-clock-face"
 DAY = dict(ink=(.95, .95, .93), hot=(.98, .66, .41), soft=(.65, .64, .62), low=(.23, .22, .21))
 NIGHT = dict(ink=(.71, .19, .12), hot=(.85, .25, .17), soft=(.66, .19, .13), low=(.23, .06, .04))  # 22:00 to 06:00
 SWIPE = 60
-
-
-def battery():
-    for cap in Path("/sys/class/power_supply").glob("*/capacity"):
-        return cap.read_text().strip() + "%"
-    return ""
 
 
 def text(cr, s, x, y, size, color, bold=False):
@@ -139,8 +134,9 @@ class Clock(Gtk.Application):
         FACES[self.face](cr, w, h, now, c)
         cr.restore()
         text(cr, "Tap to wake, swipe for another clock", w / 2, h - 36, 16, c["soft"])
-        if battery():
-            text(cr, battery(), w - 60, h - 36, 18, c["soft"])
+        power = battery()
+        if power:
+            text(cr, f"{power[0]}%", w - 60, h - 36, 18, c["soft"])
 
 
 Clock(application_id="io.github.tablet.IdleClock").run()

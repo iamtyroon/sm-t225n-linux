@@ -1,11 +1,17 @@
 """The mockup's colors, icons and sizes. Every size and color below comes from ui/css/tablet.css."""
-import json, re
+import json, re, subprocess
 from pathlib import Path
 import cairo
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Rsvg
 
 ASSETS = Path(__file__).parent / "assets"
 DATA = json.loads((ASSETS / "theme.json").read_text(encoding="utf-8"))
+# icons the mockup doesn't have, drawn the same way
+DATA["line"] |= {name: f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square">{shape}</svg>' for name, shape in dict(
+    bluetooth='<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/>',
+    camera='<path d="M3 7.5h4l1.5-2.5h7L17 7.5h4v12H3z"/><circle cx="12" cy="13" r="3.6"/>',
+    hide='<path d="M3 4h18v10H3zM7 8h.01M12 8h.01M17 8h.01M8 11h8M9 18l3 3 3-3"/>',
+    restart='<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.5 3.5v4h-4"/>').items()}
 THEMES = DATA["themes"]
 CHOICE = Path(GLib.get_user_config_dir()) / "tablet-shell-theme"
 DEFAULT = "retro-82"
@@ -66,6 +72,14 @@ class Look:
         text = "".join(f"[Colors:{g}]\n{one(*v)}\n" for g, v in groups.items())
         text += f"[Colors:Selection]\n{one(k['accent'], k['accent']).replace('ForegroundNormal=' + k['bright'], 'ForegroundNormal=' + k['onaccent'])}\n[General]\nColorScheme=Tablet\n[Icons]\nTheme={'breeze-dark' if dark else 'breeze'}\n"
         (Path(GLib.get_user_config_dir()) / "kdeglobals").write_text(text)
+        mako = Path(GLib.get_user_config_dir()) / "mako"
+        mako.mkdir(exist_ok=True)
+        (mako / "config").write_text(f"font=JetBrains Mono 11\nanchor=top-center\nwidth=460\nheight=160\nmargin=10\npadding=14\nborder-size=1\nborder-radius=8\ndefault-timeout=6000\nlayer=overlay\n"
+                                     f"background-color={k['card']}\ntext-color={k['bright']}\nborder-color={k['hair']}\nprogress-color=over {k['here']}\non-touch=dismiss\n[urgency=critical]\nborder-color={k['red']}\ndefault-timeout=0\n")
+        try:
+            subprocess.Popen(["makoctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass  # no notifications in a preview without mako
 
     def svg(self, text, size):
         """Draws an SVG once at this size."""
@@ -151,7 +165,7 @@ button:focus-visible { box-shadow: inset 0 0 0 2px @accent; }
 .home { background: @bg; }
 .time { font-size: 106px; font-weight: 700; letter-spacing: -6px; margin: -18px 0 -14px; }
 .date { font-size: 19px; }
-.shade { text-shadow: 0 2px 12px alpha(@darker, .7); }
+.when { background: alpha(@bg, .72); padding: 14px 16px 12px; }
 .card { background: @card; border-radius: 8px; }
 .cardh { min-height: 46px; padding: 0 12px; border-radius: 8px 8px 0 0; }
 .cardh label { font-weight: 700; }
@@ -186,6 +200,7 @@ progressbar progress { background: @accent; }
 .tile label { font-size: 14px; }
 .panel { background: @bg; padding: 18px; border-radius: 0 0 0 8px; }
 .qs { min-height: 64px; padding: 0 16px; background: @card; }
+.qs.on { background: @here; box-shadow: inset 0 0 0 1px @accent; }
 scale trough { min-height: 8px; border-radius: 4px; background: @hair; }
 scale highlight { background: @accent; border-radius: 4px; }
 scale slider { min-width: 28px; min-height: 28px; border-radius: 14px; background: @bright; }

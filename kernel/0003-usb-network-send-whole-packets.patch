@@ -1,0 +1,15 @@
+--- a/drivers/usb/gadget/function/u_ether.c
++++ b/drivers/usb/gadget/function/u_ether.c
+@@ -737,6 +737,12 @@
+ 		/* multi-frame (NCM) consumed it, or there was nothing to flush */
+ 		return NETDEV_TX_OK;
+ 	}
++	/* only the multi-packet path copies fragments; the other one sends skb->data alone */
++	if (!multi_pkt_xfer && skb_linearize(skb)) {
++		dev->net->stats.tx_dropped++;
++		dev_kfree_skb_any(skb);
++		return NETDEV_TX_OK;
++	}
+ 	pinfo = skb_shinfo(skb);
+ 	spin_lock_irqsave(&dev->req_lock, flags);
+ 	if (multi_pkt_xfer && !dev->tx_req_bufsize) {

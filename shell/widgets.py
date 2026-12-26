@@ -2,8 +2,8 @@
 from gi.repository import Gtk, Pango
 
 
-def box(*kids, vertical=False, gap=0, cls="", center=False, middle=False):
-    b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL, spacing=gap, css_classes=cls.split())
+def box(*kids, vertical=False, gap=0, cls="", center=False, middle=False, grow=False):
+    b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL, spacing=gap, css_classes=cls.split(), hexpand=grow)
     if center:
         b.set_halign(Gtk.Align.CENTER)
     if middle:

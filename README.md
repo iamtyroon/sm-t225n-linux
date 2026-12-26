@@ -2,9 +2,9 @@
 
 Replacing Android with postmarketOS and our own light interface on a tablet nobody was using.
 
-> **Status: the kernel builds; nothing has been flashed yet.** Do not follow the install steps
-> expecting a working tablet. Each step in [REPLICATE.md](docs/REPLICATE.md) says whether
-> it has been tried on real hardware.
+> **Status: runs on one real SM-T225N since 2026-12-26.** Screen, touch, Wi-Fi, storage, brightness and our interface
+> work; see [LOG.md](docs/LOG.md) for what is untested. The install steps in [REPLICATE.md](docs/REPLICATE.md) are
+> not updated for it yet.
 
 > **Warning.** Unlocking the bootloader erases the tablet and permanently trips the Knox
 > fuse. A bad flash can leave it unusable. You do this at your own risk.
