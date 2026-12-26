@@ -8,7 +8,7 @@ Newest first. Record failures too; they save the next person time.
   a time limit for a page title that the site also changes, and loads the whole site (11 to 21 s here) for every chapter.
 - `komikku-fix.py` asks the page for its answer instead, keeps the page for the next chapter (1 to 3 s), tries twice, and
   allows 20 s instead of 5 for slow connections. `PYTHONPATH` in a Flatpak override loads it, so updates don't remove it.
-- What stayed slow that evening was the internet line: 90 KB/s and 25 to 50 % loss, on the PC as well.
+- It stayed slow that evening (25 KB/s): a download manager on a PC was filling the internet line. Check that first.
 
 ## 2026-12-26: Phone gestures, home pages, App Store, theme store
 
