@@ -2,7 +2,7 @@
 import json, os, socket, struct
 from gi.repository import GLib
 
-COMMAND, WORKSPACES, SUBSCRIBE, TREE = 0, 1, 2, 4
+COMMAND, WORKSPACES, SUBSCRIBE, OUTPUTS, TREE = 0, 1, 2, 3, 4
 HEAD = struct.Struct("=6sII")
 
 
@@ -48,6 +48,11 @@ class Sway:
 
     def do(self, command):
         return _ask(self.sock, COMMAND, command)
+
+    def turned(self):
+        """How far the screen is turned, in degrees."""
+        now = _ask(self.sock, OUTPUTS)[0]["transform"]
+        return int(now) if now.isdigit() else 0
 
     def state(self):
         """(current workspace name, windows in the order they appear, left to right)."""

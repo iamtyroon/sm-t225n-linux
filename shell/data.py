@@ -136,10 +136,10 @@ def last_sketch():
 
 
 class Music:
-    """The player that is running, if any (Riff on this tablet)."""
+    """The players that are running: Riff, and the browser while a page has sound or video."""
 
     def __init__(self, changed):
-        self.changed, self.proxy = changed, None
+        self.changed, self.players = changed, {}
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         self.bus.signal_subscribe("org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged", None, MPRIS,
                                   Gio.DBusSignalFlags.MATCH_ARG0_NAMESPACE, lambda *_: self.find())
@@ -150,19 +150,33 @@ class Music:
 
     def find(self):
         names = self._call("org.freedesktop.DBus", "/", "org.freedesktop.DBus", "ListNames")[0]
-        name = next((n for n in names if n.startswith(MPRIS)), None)
-        self.proxy = None
-        if name:  # never wait for the player here: a frozen one would freeze the whole interface
-            Gio.DBusProxy.new(self.bus, 0, None, name, "/org/mpris/MediaPlayer2", MPRIS + ".Player", None, self._found)
+        self.players = {n: p for n, p in self.players.items() if n in names}
+        for name in names:  # never wait for a player here: a frozen one would freeze the whole interface
+            if name.startswith(MPRIS) and name not in self.players:
+                Gio.DBusProxy.new(self.bus, 0, None, name, "/org/mpris/MediaPlayer2", MPRIS + ".Player", None, self._found)
         self.changed()
 
     def _found(self, _source, result):
         try:
-            self.proxy = Gio.DBusProxy.new_finish(result)
+            player = Gio.DBusProxy.new_finish(result)
         except GLib.Error:
             return  # it closed again
-        self.proxy.connect("g-properties-changed", lambda *_: self.changed())
+        self.players = {**self.players, player.get_name(): player}
+        player.connect("g-properties-changed", lambda *_: self.changed())
         self.changed()
+
+    @staticmethod
+    def _playing(player):
+        v = player.get_cached_property("PlaybackStatus")
+        return bool(v) and v.unpack() == "Playing"
+
+    @property
+    def proxy(self):
+        """The one that plays, or else the first one."""
+        return max(self.players.values(), key=self._playing, default=None)
+
+    def browser_plays(self):
+        return any("chromium" in name and self._playing(p) for name, p in self.players.items())
 
     def _get(self, key, default):
         v = self.proxy and self.proxy.get_cached_property(key)

@@ -1,7 +1,7 @@
 maintainer="iamtyroon <105237183+iamtyroon@users.noreply.github.com>"
 pkgname=device-samsung-gta7lite
 pkgver=1
-pkgrel=1
+pkgrel=2
 pkgdesc="Samsung Galaxy Tab A7 Lite LTE (SM-T225N)"
 url="https://github.com/iamtyroon/sm-t225n-linux"
 arch="aarch64"
@@ -30,6 +30,7 @@ source="
 	logind.conf
 	speakers.pa
 	sshd.conf
+	upower.conf
 "
 options="!check !archcheck"
 
@@ -47,4 +48,5 @@ package() {
 	install -Dm644 "$srcdir"/speakers.pa "$pkgdir"/etc/pulse/speakers.pa
 	install -Dm644 "$srcdir"/logind.conf "$pkgdir"/etc/elogind/logind.conf.d/50-gta7lite.conf
 	install -Dm644 "$srcdir"/sshd.conf "$pkgdir"/etc/ssh/sshd_config.d/10-gta7lite.conf
+	install -Dm644 "$srcdir"/upower.conf "$pkgdir"/etc/UPower/UPower.conf.d/50-gta7lite.conf
 }

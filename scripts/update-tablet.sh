@@ -17,7 +17,7 @@ case "${2:-interface}" in
 set -e
 new=/usr/share/tablet-shell.new
 rm -rf $new && cp -r /tmp/shell $new && rm -rf /tmp/shell
-chown -R root:root $new && chmod -R a+rX $new && chmod +x $new/*.sh $new/idle-clock.py
+chown -R root:root $new && chmod -R a+rX $new && chmod +x $new/*.sh $new/idle-clock.py $new/lock.py
 rm -rf /usr/share/tablet-shell.old && mv /usr/share/tablet-shell /usr/share/tablet-shell.old && mv $new /usr/share/tablet-shell
 E2
     on 'export SWAYSOCK=$(ls -t /run/user/$(id -u)/sway-ipc.*.sock | head -1); swaymsg -q reload; pkill -f "tablet-shell/[s]hell.py"; sleep 6; pgrep -f "tablet-shell/[s]hell.py" >/dev/null && echo "updated" || { echo "the interface did not start"; exit 1; }'

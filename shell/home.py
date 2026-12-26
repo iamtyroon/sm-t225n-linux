@@ -28,8 +28,6 @@ class Home:
         gap = box()
         gap.set_vexpand(True)
         self.mem = box(vertical=True, gap=10, cls="card mem")
-        side = box(clock, gap, self.mem, vertical=True)
-        side.set_size_request(SIDE, -1)
 
         addr = button(box(look.line("search", 20, "quiet"), label("Search or type an address"), gap=12), lambda: s.toggle("search", s.drawer, True), "addr", tip="Search or type an address")
         sites = Gtk.Grid(column_homogeneous=True, row_homogeneous=True, vexpand=True, column_spacing=4)
@@ -51,7 +49,12 @@ class Home:
         row.set_homogeneous(True)
         for a in s.small:
             row.append(button(box(look.app(a.icon, 48), label(a.name), vertical=True, gap=5, middle=True), lambda a=a: s.open(a), "ap", tip=a.name))
-        top = box(side, cards, gap=22)
+        if s.upright:
+            top = box(clock, cards, self.mem, vertical=True, gap=14)
+        else:
+            side = box(clock, gap, self.mem, vertical=True)
+            side.set_size_request(SIDE, -1)
+            top = box(side, cards, gap=22)
         top.set_vexpand(True)
         page = self.page = box(top, row, vertical=True, gap=14)
         page.set_margin_start(18), page.set_margin_end(18), page.set_margin_top(16), page.set_margin_bottom(12)

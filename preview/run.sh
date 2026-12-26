@@ -12,7 +12,7 @@ id tablet >/dev/null 2>&1 || adduser -D -s /bin/sh tablet
 RUN=/run/tablet-$BACKEND
 rm -rf "$RUN" && install -d -m 700 -o tablet -g tablet "$RUN"
 # a local copy: reading Python and pictures from a Windows folder is slow
-cp -r "$REPO/shell" "$RUN/shell" && chmod +x "$RUN"/shell/*.sh "$RUN/shell/idle-clock.py"
+cp -r "$REPO/shell" "$RUN/shell" && chmod +x "$RUN"/shell/*.sh "$RUN/shell/idle-clock.py" "$RUN/shell/lock.py"
 echo 'output * mode --custom 1340x800' >"$RUN/output.conf"
 chown -R tablet:tablet "$RUN"
 [ "$BACKEND" = headless ] || ln -s "$HOST_RUNTIME/$HOST_DISPLAY" "$RUN/host-wayland"

@@ -42,7 +42,13 @@ keep env GTK_THEME=Adwaita:dark squeekboard &
 command -v mako >/dev/null && keep mako & # notifications
 # A touch while the clock is still starting stops it (it ignores USR1 once it shows).
 # Only the clock may get USR1: swayidle takes it as "go idle now".
-# After ten minutes the screen goes off.
-[ -n "${PREVIEW:-}" ] || set -- timeout 600 "$SHELL_DIR/screen.sh off" resume "$SHELL_DIR/screen.sh on"
-keep swayidle timeout "${IDLE_SECONDS:-120}" "$IDLE_CLOCK" resume 'pkill -USR1 -f "^python3 .*idle-clock.py"' "$@" &
+# Then the screen goes off, after the minutes chosen in quick settings (0 is never).
+watch_idle() {
+  off=$(cat "$HOME/.config/tablet-screen-off" 2>/dev/null || echo 10)
+  set --
+  [ -n "${PREVIEW:-}" ] || [ "$off" = 0 ] || set -- timeout $((off * 60)) "$SHELL_DIR/screen.sh off" resume "$SHELL_DIR/screen.sh on"
+  swayidle timeout "${IDLE_SECONDS:-120}" "$IDLE_CLOCK" resume 'pkill -USR1 -f "^python3 .*idle-clock.py"' "$@"
+}
+keep watch_idle &
+[ -n "${PREVIEW:-}" ] || keep "$SHELL_DIR/rotate.sh" &
 keep env GDK_DEBUG=no-portals python3 "$SHELL_DIR/shell.py"

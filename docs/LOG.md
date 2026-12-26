@@ -2,6 +2,22 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-26: Turned itself off, video, auto-rotate
+
+- The tablet turned itself off while a video was starting. It was not a crash: the log saved at shutdown showed
+  `The system will power off now!` 20 seconds after the browser had started UPower. The battery driver reports -1 %,
+  UPower takes that for empty and turns the tablet off. Fixed with `upower.conf`; the interface already estimates the
+  charge from the voltage and turns off in time.
+- Video: sound and speed are right, but the processor shows only about 22 of 60 frames a second at 480p and 18 at 720p.
+  A hidden tab reports no dropped frames, so measure the visible one. YouTube asks for a login before it plays.
+- The idle clock covered a video that wasn't full screen. Now the screen stays on while the browser on screen plays.
+- "Exit full screen" shrinks to a faint corner button after three seconds.
+- Auto-rotate: the bootloader has already loaded the sensor processor, so no kernel change was needed.
+  `accbatch` and `accactive` switch the accelerometer on (udev rule), and `sensordata` gives mm/s2. Its event device
+  stayed silent, so `rotate.sh` reads the value every 0.8 s. Tested with made-up values in all four directions; the
+  home screen has an upright layout.
+- Also new: PIN lock, night light, a choice of when the screen turns off, larger quick settings.
+
 ## 2026-12-26: Installed on the tablet
 
 The owner unlocked the bootloader (this erased the tablet) and we installed our image without a backup.

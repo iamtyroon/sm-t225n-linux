@@ -8,6 +8,7 @@ ctypes.CDLL("libgtk4-layer-shell.so.0")  # must load before GTK
 import gi
 for name, version in dict(Gtk="4.0", Gdk="4.0", Gtk4LayerShell="1.0", Rsvg="2.0", GdkPixbuf="2.0").items():
     gi.require_version(name, version)
+import cairo
 from gi.repository import Gdk, Gio, GioUnix, GLib, Gtk, Gtk4LayerShell as Layer
 
 import data
@@ -17,7 +18,11 @@ from sway import Sway
 from widgets import box, button, clear, label
 
 BAR, HEAD, NAV = 44, 50, 84
+PANEL = 660  # quick settings
+SCREEN_OFF = [5, 10, 30, 0]  # minutes to choose from; 0 is never. session.sh reads the choice
+SCREEN_OFF_FILE = Path(GLib.get_user_config_dir()) / "tablet-screen-off"
 LOW, VERY_LOW, EMPTY = 15, 7, 2  # battery percent: warn, warn again, turn off before the power cuts out
+ROTATION = Path.home() / ".config/tablet-rotation"
 OSK = "sm.puri.OSK0"  # the on-screen keyboard
 OPEN_TIMEOUT = 90  # seconds before we admit an app isn't starting
 
@@ -43,7 +48,8 @@ class Shell(Gtk.Application):
         self.sheet = self.sheet_kind = None
         self.queued = 0
         self.closing = {}  # windows asked to close, and when
-        self.typing, self.warned = False, 100
+        self.typing, self.warned, self.awake = False, 100, None
+        self.launched = self.night = None
 
     # ---------- start ----------
     def do_activate(self):
@@ -57,11 +63,12 @@ class Shell(Gtk.Application):
         self.head = self.layer(Layer.Layer.TOP, (edge.TOP, edge.LEFT, edge.RIGHT), HEAD)
         self.back = self.layer(Layer.Layer.BOTTOM, (edge.TOP, edge.BOTTOM, edge.LEFT, edge.RIGHT), 0)
         self.unfull = self.layer(Layer.Layer.OVERLAY, (edge.TOP, edge.RIGHT), -1)
-        self.music = data.Music(lambda: self.home.draw_music() if hasattr(self, "home") else None)
+        self.music = data.Music(self.music_changed)
         self.home = Home(self)
         self.sway = Sway(self.sway_event)
         self.build()
         self.music.bus.signal_subscribe(OSK, "org.freedesktop.DBus.Properties", "PropertiesChanged", "/sm/puri/OSK0", None, Gio.DBusSignalFlags.NONE, self.keyboard_moved)
+        Gdk.Display.get_default().get_monitors()[0].connect("notify::geometry", lambda *_: GLib.idle_add(lambda: self.resized() and False))
         self.sway.do("workspace home")
         for w in (self.bar, self.nav, self.back):
             w.present()
@@ -88,10 +95,13 @@ class Shell(Gtk.Application):
                 if i.should_show() and i.get_id() not in ours and i.get_id()[:-8] not in HIDDEN]
 
     def build(self):
+        self.laid_out = self.shape()
+        self.upright = self.laid_out[0] < self.laid_out[1]
         self.build_bar()
         self.build_nav()
         self.home.build()
-        self.unfull.set_child(button(box(self.look.line("full", 18), label("Exit full screen"), gap=8), lambda: self.sway.do("fullscreen disable"), "btn quiet sheet", tip="Exit full screen"))
+        self.unfull_text = label("Exit full screen")
+        self.unfull.set_child(button(box(self.look.line("full", 18), self.unfull_text, gap=8), lambda: self.sway.do("fullscreen disable"), "btn quiet sheet", tip="Exit full screen"))
 
     def tick(self):
         """Once a second while a song plays on home, otherwise once a minute."""
@@ -142,6 +152,7 @@ class Shell(Gtk.Application):
             self.sway.do(f'[con_id={w["id"]}] move container to workspace {free}; workspace {free}')
             if w["floating"]:  # a window with a fixed size, like Riff's login
                 self.sway.do(f'[con_id={w["id"]}] move position center')
+        self.launched = time.time()
         self.opened()
 
     def refresh(self):
@@ -155,6 +166,9 @@ class Shell(Gtk.Application):
         self.home.page.set_visible(self.space == "home")
         self.draw_head(here)
         full = any(w["full"] for w in here)
+        if full and not self.unfull.get_visible():
+            self.shrink_unfull(False)
+            GLib.timeout_add_seconds(3, self.shrink_unfull, True)
         self.unfull.set_visible(full)
         self.draw_nav()
         ids = {w["id"] for w in self.windows}
@@ -164,6 +178,13 @@ class Shell(Gtk.Application):
             self.home.update()
         if self.sheet_kind == "switcher":
             self.switcher()
+        return False
+
+    def shrink_unfull(self, small):
+        """After a moment only a faint corner button is left, so it does not cover the picture."""
+        self.unfull_text.set_visible(not small)
+        self.unfull.set_opacity(.3 if small else 1)
+        self.unfull.set_default_size(-1, -1)
         return False
 
     def app_of(self, w):
@@ -261,7 +282,7 @@ class Shell(Gtk.Application):
         self.b_hide = nav("hide", "Hide keys", self.go_back)
         self.b_back.set_visible(not self.typing), self.b_hide.set_visible(self.typing)
         self.dock = box(gap=4)
-        bar = Gtk.CenterBox(css_classes=["nav"])
+        bar = Gtk.CenterBox(css_classes=["nav", "narrow"] if self.upright else ["nav"])
         bar.set_start_widget(box(self.b_back, self.b_hide, nav("home", "Home", self.go_home), nav("recents", "Open apps", lambda: self.toggle("switcher", self.switcher), self.count), gap=4))
         bar.set_center_widget(self.dock)
         bar.set_end_widget(box(nav("search", "Search", lambda: self.toggle("search", self.drawer, True)), nav("apps", "All apps", lambda: self.toggle("drawer", self.drawer)), gap=4))
@@ -269,9 +290,16 @@ class Shell(Gtk.Application):
         self.swipe(bar, -1, self.go_home)
 
     def swipe(self, widget, way, act):
-        """Runs act on a swipe down (way 1) or up (way -1) that starts on widget."""
-        g = Gtk.GestureSwipe(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        g.connect("swipe", lambda _g, vx, vy: vy * way > 250 and abs(vy) > 1.5 * abs(vx) and act())
+        """Runs act once on a swipe down (way 1) or up (way -1) that starts on widget, even on one of its buttons."""
+        def moved(g, x, y):
+            if y * way > 36 and abs(y) > 1.5 * abs(x) and g.get_current_sequence() != g.done:
+                g.done = g.get_current_sequence()
+                g.set_state(Gtk.EventSequenceState.CLAIMED)  # so the button under the finger isn't pressed too
+                GLib.idle_add(lambda: act() and False)
+        g = Gtk.GestureDrag(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        g.done = None
+        g.connect("drag-begin", lambda g, *_: setattr(g, "done", None))
+        g.connect("drag-update", moved)
         widget.add_controller(g)
 
     def draw_nav(self):
@@ -280,7 +308,7 @@ class Shell(Gtk.Application):
         for w in self.windows:
             a = self.app_of(w)
             open_apps.setdefault(a.key, (a, set()))[1].add(w["ws"])
-        extra = [a for k, (a, _) in open_apps.items() if a not in MAIN][-3:]
+        extra = [a for k, (a, _) in open_apps.items() if a not in MAIN][-3:] if not self.upright else []
         for a in MAIN + extra:
             on, here = a.key in open_apps, a.key in open_apps and self.space in open_apps[a.key][1]
             mark = box(cls="mark" + (" here" if here else " open" if on else ""))
@@ -411,21 +439,21 @@ class Shell(Gtk.Application):
         wifi, blue = data.wifi_on(), data.bluetooth_on()
         grid = Gtk.Grid(row_spacing=10, column_spacing=10, column_homogeneous=True)
         items = [item("moon", "Idle clock", self.idle), item("palette", "Themes", self.themes),
-                 item("camera", "Screenshot", self.screenshot), item("gear", "Settings", lambda: self.open(SMALL[-1]))]
+                 item("sun", "Night light", self.night_light, bool(self.night)), item("camera", "Screenshot", self.screenshot), item("gear", "Settings", lambda: self.open(SMALL[-1]))]
         if not os.environ.get("PREVIEW"):  # these would change the PC
             items = [item("wifi", "Wi-Fi on" if wifi else "Wi-Fi off", lambda: self.switch(f"nmcli radio wifi {'off' if wifi else 'on'}"), wifi),
-                     item("bluetooth", "Bluetooth on" if blue else "Bluetooth off", lambda: self.switch(f"bluetoothctl power {'off' if blue else 'on'}"), blue), *items, item("full", "Turn around", self.turn)]
+                     item("bluetooth", "Bluetooth on" if blue else "Bluetooth off", lambda: self.switch(f"bluetoothctl power {'off' if blue else 'on'}"), blue), *items, item("full", "Auto-rotate", self.auto_turn, self.turns_itself()), item("full", "Turn", self.turn), item("timer", self.screen_off_text(), self.screen_off), item("lock", "Lock" if self.has_pin() else "Set a PIN", self.lock)]
         items.append(item("power", "Turn off", self.power))
         for i, w in enumerate(items):
-            grid.attach(w, i % 2, i // 2, 1, 1)
+            grid.attach(w, i % 3, i // 3, 1, 1)
         used, total, _ = data.memory([])
-        page = box(label(time.strftime("%A, %B ") + str(time.localtime().tm_mday), "big"), *self.playing(), *self.sliders(), grid, label(f"Memory: {used / 1024:.1f} of {total / 1024:.1f} GB used", "muted"), vertical=True, gap=16, cls="panel")
-        page.set_size_request(540, -1)
+        page = box(label(time.strftime("%A, %B ") + str(time.localtime().tm_mday), "big"), *self.playing(), *self.sliders(), grid, label(f"Memory: {used / 1024:.1f} of {total / 1024:.1f} GB used", "muted"), *([button("Change or remove the PIN", lambda: self.run_lock("lock.py", "set"), "btn quiet")] if self.has_pin() else []), vertical=True, gap=16, cls="panel")
+        page.set_size_request(PANEL, -1)
         page.set_valign(Gtk.Align.START)
         page.set_halign(Gtk.Align.END)
         self.show(page, "quick")
         away = Gtk.GestureClick()
-        away.connect("released", lambda _g, _n, x, y: self.sheet and (x < self.sheet.get_width() - 540 or y > page.get_height()) and self.close_sheet())
+        away.connect("released", lambda _g, _n, x, y: self.sheet and (x < self.sheet.get_width() - PANEL or y > page.get_height()) and self.close_sheet())
         self.sheet.add_controller(away)
 
     def switch(self, command):
@@ -435,6 +463,47 @@ class Shell(Gtk.Application):
             Gio.Subprocess.new(command.split(), Gio.SubprocessFlags.STDOUT_SILENCE).wait_async(None, lambda *_: self.sheet or self.quick())
         except GLib.Error as err:
             self.tell("That didn't work", err.message)
+
+    def night_light(self):
+        """A warm layer over everything. Touches go through it."""
+        self.close_sheet()
+        if self.night:
+            self.night.destroy()
+            self.night = None
+            return
+        edge = Layer.Edge
+        self.night = self.layer(Layer.Layer.OVERLAY, (edge.TOP, edge.BOTTOM, edge.LEFT, edge.RIGHT), -1)
+        self.night.set_child(box(cls="night", grow=True))
+        self.night.connect("realize", lambda w: w.get_surface().set_input_region(cairo.Region()))
+        self.night.present()
+
+    @staticmethod
+    def minutes():
+        try:
+            return int(SCREEN_OFF_FILE.read_text())
+        except (OSError, ValueError):
+            return 10
+
+    def screen_off_text(self):
+        return f"Off in {self.minutes()} min" if self.minutes() else "Never off"
+
+    def screen_off(self):
+        """The next choice for how long until the screen turns off."""
+        now = self.minutes()
+        SCREEN_OFF_FILE.write_text(str(SCREEN_OFF[(SCREEN_OFF.index(now) + 1) % len(SCREEN_OFF)] if now in SCREEN_OFF else 10))
+        subprocess.Popen(["pkill", "-x", "swayidle"])  # session.sh starts it again with the new time
+        self.close_sheet(), self.quick()
+
+    @staticmethod
+    def has_pin():
+        return (Path(GLib.get_user_config_dir()) / "tablet-pin").exists()
+
+    def lock(self):
+        self.run_lock("lock.sh") if self.has_pin() else self.run_lock("lock.py", "set")
+
+    def run_lock(self, *command):
+        self.close_sheet()
+        subprocess.Popen([os.environ["SHELL_DIR"] + "/" + command[0], *command[1:]])
 
     def screenshot(self):
         self.close_sheet()
@@ -448,6 +517,15 @@ class Shell(Gtk.Application):
             except GLib.Error as err:
                 self.tell("The screenshot failed", err.message)
         GLib.timeout_add(400, lambda: take() and False)  # let quick settings disappear first
+
+    def music_changed(self):
+        if not hasattr(self, "sway"):
+            return  # still starting
+        self.home.draw_music()
+        awake = self.music.browser_plays()
+        if awake != self.awake:  # a video you watch is not covered by the clock; other apps only when full screen
+            self.awake = awake
+            self.sway.do(f'[app_id="org.kde.angelfish"] inhibit_idle {"visible" if awake else "fullscreen"}')
 
     def playing(self):
         """The song and its buttons, if there is one."""
@@ -479,12 +557,36 @@ class Shell(Gtk.Application):
             rows.append(box(text, scale, gap=12))
         return rows
 
+    @staticmethod
+    def turns_itself():
+        return not ROTATION.exists() or ROTATION.read_text().strip() != "off"
+
+    def auto_turn(self):
+        """rotate.sh reads this file."""
+        ROTATION.write_text("off\n" if self.turns_itself() else "on\n")
+        self.close_sheet()
+        self.quick()
+
     def turn(self):
-        """The panel can be held either way up; remember which."""
-        conf = Path.home() / ".config/tablet-output.conf"
-        line = "" if "270" in conf.read_text() else "output * transform 270\n"
-        conf.write_text(line)
-        self.sway.do(line.strip() or "output * transform 90")
+        """A quarter turn by hand, which also stops the tablet from turning by itself."""
+        ROTATION.write_text("off\n")
+        now = self.sway.turned()
+        line = f"output * transform {(now + 90) % 360}"
+        (Path.home() / ".config/tablet-output.conf").write_text(line + "\n")
+        self.sway.do(line)
+
+    def resized(self, *_):
+        """The tablet was turned: lay everything out again for the new shape."""
+        if self.shape() != self.laid_out:
+            self.close_sheet()
+            self.build()
+            self.draw_bar()
+            self.refresh()
+
+    @staticmethod
+    def shape():
+        size = Gdk.Display.get_default().get_monitors()[0].get_geometry()
+        return size.width, size.height
 
     def menu(self):
         self.toggle("drawer", self.drawer)
@@ -501,6 +603,9 @@ class Shell(Gtk.Application):
         up = args.unpack()[1].get("Visible")
         if up is not None:
             self.typing = up
+            if up and time.time() - (self.launched or 0) < 3:  # an app that just opened, not someone about to type
+                self.launched = None
+                return self.keyboard()
             self.b_back.set_visible(not up), self.b_hide.set_visible(up)
 
     def idle(self):

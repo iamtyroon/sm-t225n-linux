@@ -11,6 +11,9 @@ DATA["line"] |= {name: f'<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
     bluetooth='<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/>',
     camera='<path d="M3 7.5h4l1.5-2.5h7L17 7.5h4v12H3z"/><circle cx="12" cy="13" r="3.6"/>',
     hide='<path d="M3 4h18v10H3zM7 8h.01M12 8h.01M17 8h.01M8 11h8M9 18l3 3 3-3"/>',
+    sun='<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+    lock='<path d="M5 11h14v9.5H5zM8 11V7.5a4 4 0 0 1 8 0V11M12 15v2"/>',
+    timer='<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5"/>',
     restart='<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.5 3.5v4h-4"/>').items()}
 THEMES = DATA["themes"]
 CHOICE = Path(GLib.get_user_config_dir()) / "tablet-shell-theme"
@@ -30,7 +33,9 @@ def mix(a, b, part):
 
 
 class Look:
-    def __init__(self):
+    def __init__(self, tell=True):
+        """tell: also pass the colors on to the other apps."""
+        self.tell = tell
         self.css = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
         name = CHOICE.read_text().strip() if CHOICE.exists() else DEFAULT
@@ -44,7 +49,8 @@ class Look:
                            red=c["red"], orange=c["orange"], yellow=c["yellow"], green=c["green"], magenta=c["magenta"],
                            card=mix(bg, bright, .07), hair=mix(bg, bright, .14), quiet=mix(bg, bright, .66), closebg=mix(c["dark_background"], c["red"], .24), here=mix(c["darker_background"], c["accent"], .16))
         self.css.load_from_string("".join(f"@define-color {k} {v};\n" for k, v in self.colors.items()) + CSS)
-        self.tell_apps(c)
+        if self.tell:
+            self.tell_apps(c)
 
     def choose(self, name):
         CHOICE.parent.mkdir(parents=True, exist_ok=True)
@@ -147,6 +153,7 @@ button:focus-visible { box-shadow: inset 0 0 0 2px @accent; }
 .bar button { min-height: 44px; padding: 0 14px; }
 .nav { background: @darker; border-top: 1px solid @hair; padding: 6px 10px; }
 .nav button { min-width: 86px; padding: 0 4px; }
+.nav.narrow button { min-width: 66px; padding: 0 2px; }
 .nav label { font-size: 13px; }
 .count { min-width: 9px; padding: 1px 5px; border-radius: 10px; background: @accent; color: @onaccent; font-size: 12px; }
 .dk.here { background: @here; }
@@ -207,6 +214,10 @@ scale slider { min-width: 28px; min-height: 28px; border-radius: 14px; backgroun
 .sw { background: @card; border-radius: 8px; padding: 14px; }
 .sw .x { background: @closebg; min-height: 46px; padding: 0 14px; }
 .sw .go { min-height: 190px; min-width: 230px; background: @darker; }
+.night { background: rgba(255, 110, 10, .2); }
+.pin { font-size: 34px; letter-spacing: 6px; }
+.key { min-width: 104px; min-height: 88px; background: @card; }
+.digit { font-size: 30px; }
 .opening label { font-size: 20px; font-weight: 700; }
 scrollbar { opacity: .4; }
 """
