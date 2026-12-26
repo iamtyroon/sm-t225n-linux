@@ -85,12 +85,16 @@ class Apps:
                     t.add_update(home.get_current_installed_app(app_id, None).format_ref(), None, None)
                 else:
                     t.add_uninstall(home.get_current_installed_app(app_id, None).format_ref())
-                steps = [0, 1]
+                steps, far = [0, 1], [0]
 
                 def new(t, _op, progress):
                     steps[0], steps[1] = steps[0] + 1, max(1, len(t.get_operations()))
                     progress.set_update_frequency(300)
-                    progress.connect("changed", lambda p: say(min(.99, (steps[0] - 1 + p.get_progress() / 100) / steps[1])))
+
+                    def changed(p):  # more parts may turn up on the way; the number never goes back
+                        far[0] = max(far[0], min(.99, (steps[0] - 1 + p.get_progress() / 100) / steps[1]))
+                        say(far[0])
+                    progress.connect("changed", changed)
                 t.connect("new-operation", new)
                 t.connect("choose-remote-for-ref", lambda *_: 0)
                 t.connect("operation-error", lambda _t, op, _err, how: bool(int(how) & 1))  # an optional part (a language) may fail
