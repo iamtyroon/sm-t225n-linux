@@ -2,6 +2,24 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-26: Phone gestures, home pages, App Store, theme store
+
+- **The earlier "60 frames a second" was wrong.** The app drew 60, but the screen showed 23. The display driver waits for
+  the screen twice for every picture. With its `vsync` parameter off it waits once, and about 50 are shown
+  (`/sys/module/t220_simpledrm/parameters/cuadros` counts them). `gta7lite-splash` switches it off at every start.
+  The start-up animation went from 24 (measured during a real start) to 60 (measured on the running tablet).
+- The buttons at the bottom and the title bar are gone. Every home page is an opaque surface of its own, so swiping only moves
+  pictures. Every second page has the wallpaper mirrored, so it goes on without a seam.
+- sway never lets a surface draw that is completely off the screen, so a hair of each hidden page stays on it. A surface
+  with nothing at all on it (the strips for Back) gets no touches: it needs a tint, however faint.
+- Back sends Alt+Left with `wtype`. Works in Komikku and our stores. At the first page of an app it does nothing.
+- App Store: Flathub's API, filtered on aarch64 and "mobile friendly" (433), installed for the user with libflatpak, so no
+  password. Installing and removing the same app was repeated on a PC. It uses 71 MB, and nothing after it closes.
+- Theme store: `scripts/make-theme-index.py` looked at 300 GitHub projects and found 249 usable themes. The list has only
+  colors and links. Pictures come through wsrv.nl, which shrinks 5 MB to 15 KB. Only colors and pictures of a theme are
+  used, never its scripts.
+- Weather comes from open-meteo.com, which gets the position of the town you choose, and nothing before you choose one.
+
 ## 2026-12-26: New start-up animation with sound, and Manga no longer flickers
 
 - `gta7lite-splash` replaces plymouth. It draws the lines live instead of unpacking 25 small pictures a second. On one core

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Themes
+Comment=Themes and wallpapers, yours and from others
+Exec=tablet-store themes
+Icon=preferences-desktop-theme
+Categories=Settings;
+X-Purism-FormFactor=Workstation;Mobile;
+StartupNotify=false

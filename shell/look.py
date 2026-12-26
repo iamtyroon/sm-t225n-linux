@@ -1,24 +1,16 @@
-"""The mockup's colors, icons and sizes. Every size and color below comes from ui/css/tablet.css."""
-import json, re, subprocess
+"""Colors, icons and sizes. Everything is drawn in the colors of the theme."""
+import json, math, re, subprocess
 from pathlib import Path
 import cairo
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Rsvg
 
-ASSETS = Path(__file__).parent / "assets"
-DATA = json.loads((ASSETS / "theme.json").read_text(encoding="utf-8"))
-# icons the mockup doesn't have, drawn the same way
-DATA["line"] |= {name: f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square">{shape}</svg>' for name, shape in dict(
-    bluetooth='<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/>',
-    camera='<path d="M3 7.5h4l1.5-2.5h7L17 7.5h4v12H3z"/><circle cx="12" cy="13" r="3.6"/>',
-    hide='<path d="M3 4h18v10H3zM7 8h.01M12 8h.01M17 8h.01M8 11h8M9 18l3 3 3-3"/>',
-    sun='<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
-    lock='<path d="M5 11h14v9.5H5zM8 11V7.5a4 4 0 0 1 8 0V11M12 15v2"/>',
-    timer='<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5"/>',
-    restart='<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5M19.5 3.5v4h-4"/>').items()}
-THEMES = DATA["themes"]
-CHOICE = Path(GLib.get_user_config_dir()) / "tablet-shell-theme"
-DEFAULT = "retro-82"
-WALLPAPER = {"retro-82": "retro-82-2"}  # the mockup's pick; other themes use their first
+import themes
+
+LINES = json.loads((themes.ASSETS / "icons.json").read_text(encoding="utf-8"))
+# our own apps: (line icon, theme color)
+TILES = dict(browser=("globe", "blue"), music=("music", "green"), manga=("book-open", "red"), sketch=("brush", "orange"), t3=("message-square-code", "accent"),
+             keiyoushi=("library", "magenta"), notes=("notebook-pen", "yellow"), calculator=("calculator", "orange"), clock=("clock", "accent"), weather=("cloud-sun", "blue"),
+             terminal=("square-terminal", "dark"), themes=("palette", "magenta"), settings=("settings", "muted"), store=("shopping-bag", "accent"), files=("folder", "blue"), camera=("camera", "muted"))
 # GNOME apps only know nine accent colors; the nearest one is chosen
 ACCENTS = dict(blue="#3584e4", teal="#2190a4", green="#3a944a", yellow="#c88800", orange="#ed5b00", red="#e62d42", pink="#d56199", purple="#9141ac", slate="#6f8396")
 
@@ -38,24 +30,20 @@ class Look:
         self.tell = tell
         self.css = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
-        name = CHOICE.read_text().strip() if CHOICE.exists() else DEFAULT
-        self.use(name if name in THEMES else DEFAULT)
+        self.use()
 
-    def use(self, name):
-        self.name, self.theme, self.cache = name, THEMES[name], {}
+    def use(self):
+        """Takes on the theme that was chosen last."""
+        self.name, self.theme = themes.chosen()
+        self.cache = {}
         c = self.theme["colors"]
         bg, bright = c["background"], c["bright_foreground"]
-        self.colors = dict(bg=bg, dark=c["dark_background"], darker=c["darker_background"], bright=bright, sel=c["selection"], accent=c["accent"], onaccent=bg,
-                           red=c["red"], orange=c["orange"], yellow=c["yellow"], green=c["green"], magenta=c["magenta"],
+        self.colors = dict(bg=bg, dark=c["dark_background"], darker=c["darker_background"], bright=bright, sel=c["selection"], accent=c["accent"], onaccent="#ffffff" if themes.light(c["accent"]) < .5 else mix(c["accent"], "#000000", .82),
+                           red=c["red"], orange=c["orange"], yellow=c["yellow"], green=c["green"], magenta=c["magenta"], blue=c.get("blue", c["accent"]), white="#ffffff",
                            card=mix(bg, bright, .07), hair=mix(bg, bright, .14), quiet=mix(bg, bright, .66), closebg=mix(c["dark_background"], c["red"], .24), here=mix(c["darker_background"], c["accent"], .16))
         self.css.load_from_string("".join(f"@define-color {k} {v};\n" for k, v in self.colors.items()) + CSS)
         if self.tell:
             self.tell_apps(c)
-
-    def choose(self, name):
-        CHOICE.parent.mkdir(parents=True, exist_ok=True)
-        CHOICE.write_text(name)
-        self.use(name)
 
     def tell_apps(self, c):
         """Give the real apps matching colors: dark or light and an accent for GNOME apps, the full palette for Qt ones."""
@@ -80,144 +68,281 @@ class Look:
         (Path(GLib.get_user_config_dir()) / "kdeglobals").write_text(text)
         mako = Path(GLib.get_user_config_dir()) / "mako"
         mako.mkdir(exist_ok=True)
-        (mako / "config").write_text(f"font=JetBrains Mono 11\nanchor=top-center\nwidth=460\nheight=160\nmargin=10\npadding=14\nborder-size=1\nborder-radius=8\ndefault-timeout=6000\nlayer=overlay\n"
+        (mako / "config").write_text(f"font=Adwaita Sans 11\nanchor=top-center\nwidth=460\nheight=160\nmargin=10\npadding=14\nborder-size=1\nborder-radius=22\ndefault-timeout=6000\nlayer=overlay\n"
                                      f"background-color={k['card']}\ntext-color={k['bright']}\nborder-color={k['hair']}\nprogress-color=over {k['here']}\non-touch=dismiss\n[urgency=critical]\nborder-color={k['red']}\ndefault-timeout=0\n")
         try:
             subprocess.Popen(["makoctl", "reload"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError:
             pass  # no notifications in a preview without mako
 
-    def svg(self, text, size):
-        """Draws an SVG once at this size."""
-        key = (text, size)
+    def drawn(self, key, w, h, draw):
+        """A picture that is drawn once and then kept."""
         if key not in self.cache:
-            surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
-            box = Rsvg.Rectangle()
-            box.x = box.y = 0
-            box.width = box.height = size
-            Rsvg.Handle.new_from_data(text.encode()).render_document(cairo.Context(surface), box)
+            surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+            draw(cairo.Context(surface))
             surface.flush()
-            self.cache[key] = Gdk.MemoryTexture.new(size, size, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, GLib.Bytes.new(bytes(surface.get_data())), surface.get_stride())
+            self.cache[key] = Gdk.MemoryTexture.new(w, h, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, GLib.Bytes.new(bytes(surface.get_data())), surface.get_stride())
         return self.cache[key]
 
-    def image(self, texture, size):
+    @staticmethod
+    def image(texture, size):
         pic = Gtk.Image.new_from_paintable(texture)
         pic.set_pixel_size(size)
         pic.set_can_target(False)
         return pic
 
     def app(self, icon, size):
-        """An app's icon: one of the mockup's by name, or whatever the app came with."""
-        if icon in DATA["app"]:
-            return self.image(self.svg(re.sub(r"\{\{(\w+)\}\}", lambda m: self.theme["roles"][m[1]], DATA["app"][icon]), size), size)
-        pic = Gtk.Image.new_from_gicon(icon) if icon else Gtk.Image.new_from_icon_name("application-x-executable")
-        pic.set_pixel_size(size)
-        return pic
+        """An app's icon on a rounded tile: one of ours by name, or whatever the app came with."""
+        name = icon if isinstance(icon, str) else icon.to_string() if icon else ""
+        return self.image(self.drawn(("app", name, size), size, size, lambda cr: tile(cr, size, icon, self.colors, self.theme["mode"] == "dark")), size)
 
     def line(self, name, size=24, color="bright"):
-        text = DATA["line"][name].replace("currentColor", self.colors[color])
-        if "xmlns" not in text:
-            text = text.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"', 1)
-        return self.image(self.svg(text, size), size)
+        return self.image(self.drawn((name, size, color), size, size, lambda cr: symbol(cr, name, 0, 0, size, self.colors[color])), size)
 
     def wallpaper(self, w, h):
-        """The theme's wallpaper, cut to exactly this size so drawing it costs nothing later."""
-        names = self.theme["wallpapers"]
-        if not names:
+        """The wallpaper, cut to exactly this size so drawing it costs nothing later."""
+        file = themes.wallpaper(self.name, self.theme)
+        try:
+            return file and shade(GdkPixbuf.Pixbuf.new_from_file(str(file)), w, h, self.colors["darker"])
+        except GLib.Error:
             return None
-        pix = GdkPixbuf.Pixbuf.new_from_file(str(ASSETS / "wallpapers" / (WALLPAPER.get(self.name, names[0]) + ".jpg")))
-        return cover(pix, w, h)
 
 
-def cover(pix, w, h):
+def paint(cr, color, alpha=1.0):
+    r, g, b = rgb(color)
+    cr.set_source_rgba(r / 255, g / 255, b / 255, alpha)
+
+
+def squircle(cr, x, y, s):
+    """The rounded square of phone icons: its corners start turning earlier than a plain round corner."""
+    r = s * .32
+    cr.new_path()
+    for px, py, ax, ay, bx, by in ((x + s, y, -1, 0, 0, 1), (x + s, y + s, 0, -1, -1, 0), (x, y + s, 1, 0, 0, -1), (x, y, 0, 1, 1, 0)):
+        cr.line_to(px + ax * r, py + ay * r)
+        cr.curve_to(px + ax * r * .28, py + ay * r * .28, px + bx * r * .28, py + by * r * .28, px + bx * r, py + by * r)
+    cr.close_path()
+
+
+def symbol(cr, name, x, y, size, color, width=2):
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round">{LINES[name]}</svg>'
+    spot = Rsvg.Rectangle()
+    spot.x, spot.y, spot.width, spot.height = x, y, size, size
+    Rsvg.Handle.new_from_data(svg.encode()).render_document(cr, spot)
+
+
+def tile(cr, size, icon, k, dark):
+    edge = max(1, size * .03)
+    s = size - 2 * edge
+    if isinstance(icon, str) and icon in TILES:
+        name, color = TILES[icon]
+        base = {"dark": mix(k["bg"], "#000000", .45) if dark else k["bright"], "muted": mix(k["bg"], k["bright"], .5)}.get(color) or k[color]
+        shine = cairo.LinearGradient(0, edge, 0, edge + s)
+        for at, c in ((0, mix(base, "#ffffff", .2)), (1, mix(base, "#000000", .16))):
+            shine.add_color_stop_rgb(at, *(v / 255 for v in rgb(c)))
+        squircle(cr, edge, edge, s)
+        cr.set_source(shine)
+        cr.fill()
+        ink = "#ffffff" if themes.light(base) < .66 else mix(base, "#000000", .78)
+        symbol(cr, name, size * .24, size * .24, size * .52, ink)
+    else:
+        squircle(cr, edge, edge, s)
+        paint(cr, mix(k["bg"], "#ffffff", .16) if dark else "#ffffff")
+        cr.fill()
+        pix = own_icon(icon, round(size * .74))
+        if pix:
+            Gdk.cairo_set_source_pixbuf(cr, pix, (size - pix.get_width()) / 2, (size - pix.get_height()) / 2)
+            cr.paint()
+        else:
+            symbol(cr, "package", size * .24, size * .24, size * .52, k["bright"])
+    squircle(cr, edge, edge, s)  # a thin bright edge, as if light falls on it
+    cr.set_line_width(max(1, size * .015))
+    cr.set_source_rgba(1, 1, 1, .13)
+    cr.stroke()
+
+
+def own_icon(icon, size):
+    """The picture an app came with, or None."""
+    try:
+        if isinstance(icon, Gio.FileIcon):
+            path = icon.get_file().get_path()
+        elif icon:
+            found = Gtk.IconTheme.get_for_display(Gdk.Display.get_default()).lookup_by_gicon(icon, size, 1, Gtk.TextDirection.LTR, 0).get_file()
+            path = found and found.get_path()
+        else:
+            return None
+        return path and "image-missing" not in path and GdkPixbuf.Pixbuf.new_from_file_at_size(path, size, size) or None
+    except GLib.Error:
+        return None
+
+
+def fitted(pix, w, h):
     """Scales and crops a picture to fill w x h."""
     s = max(w / pix.get_width(), h / pix.get_height())
     pix = pix.scale_simple(max(w, round(pix.get_width() * s)), max(h, round(pix.get_height() * s)), GdkPixbuf.InterpType.BILINEAR)
-    pix = pix.new_subpixbuf((pix.get_width() - w) // 2, (pix.get_height() - h) // 2, w, h)
-    return Gdk.Texture.new_for_pixbuf(pix)
+    return pix.new_subpixbuf((pix.get_width() - w) // 2, (pix.get_height() - h) // 2, w, h)
+
+
+def cover(pix, w, h):
+    return Gdk.Texture.new_for_pixbuf(fitted(pix, w, h))
+
+
+def shade(pix, w, h, dark, flip=False):
+    """A wallpaper, darker at the top and bottom so the clock and the names of the apps stay readable."""
+    pix = fitted(pix, w, h)
+    surface = cairo.ImageSurface(cairo.FORMAT_RGB24, w, h)
+    cr = cairo.Context(surface)
+    Gdk.cairo_set_source_pixbuf(cr, pix, 0, 0)
+    cr.paint()
+    fall = cairo.LinearGradient(0, 0, 0, h)
+    for at, a in ((0, .62), (.09, .22), (.3, .12), (.7, .16), (1, .7)):
+        fall.add_color_stop_rgba(at, *(v / 255 for v in rgb(dark)), a)
+    cr.set_source(fall)
+    cr.paint()
+    surface.flush()
+    return Gdk.MemoryTexture.new(w, h, Gdk.MemoryFormat.B8G8R8X8, GLib.Bytes.new(bytes(surface.get_data())), surface.get_stride())
+
+
+def thumbnail(theme, pix, w, h):
+    """How the tablet looks with this theme: a small home screen over its wallpaper."""
+    c = theme["colors"]
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    cr = cairo.Context(surface)
+    u = w / 300
+    rounded = lambda x, y, ww, hh, r: (cr.new_path(), cr.arc(x + ww - r, y + r, r, -math.pi / 2, 0), cr.arc(x + ww - r, y + hh - r, r, 0, math.pi / 2),
+                                       cr.arc(x + r, y + hh - r, r, math.pi / 2, math.pi), cr.arc(x + r, y + r, r, math.pi, math.pi * 1.5), cr.close_path())
+    rounded(0, 0, w, h, 12 * u)
+    cr.clip()
+    if pix:
+        Gdk.cairo_set_source_pixbuf(cr, fitted(pix, w, h), 0, 0)
+        cr.paint()
+        paint(cr, c["darker_background"], .22)
+    else:
+        paint(cr, c["background"])
+    cr.paint()
+    paint(cr, c["bright_foreground"])  # the clock
+    cr.select_font_face("Adwaita Sans", 0, 1)
+    cr.set_font_size(38 * u)
+    cr.move_to(16 * u, 50 * u)
+    cr.show_text("10:09")
+    for x, bars in ((160, ((0, 70, "accent"), (1, 96, "bright_foreground"), (2, 52, "bright_foreground"))),):  # a widget
+        rounded(x * u, 18 * u, 124 * u, 62 * u, 9 * u)
+        paint(cr, c["background"], .92)
+        cr.fill()
+        for i, long, color in bars:
+            rounded((x + 12) * u, (31 + i * 14) * u, long * u, 6 * u, 3 * u)
+            paint(cr, c[color], 1 if i < 2 else .5)
+            cr.fill()
+    names = ("blue", "green", "red", "orange", "yellow", "magenta", "accent")
+    for i, color in enumerate(names):  # the apps
+        base = c.get(color, c["accent"])
+        cr.save()
+        cr.translate((16 + i * 39.5) * u, 100 * u)
+        squircle(cr, 0, 0, 31 * u)
+        paint(cr, base)
+        cr.fill()
+        name = ("globe", "music", "book-open", "brush", "notebook-pen", "palette", "shopping-bag")[i]
+        symbol(cr, name, 7.5 * u, 7.5 * u, 16 * u, "#ffffff" if themes.light(base) < .66 else mix(base, "#000000", .78))
+        cr.restore()
+    rounded(90 * u, h - 44 * u, 120 * u, 34 * u, 12 * u)  # the dock
+    paint(cr, c["background"], .82)
+    cr.fill()
+    for i, color in enumerate(("accent", "red", "green")):
+        squircle(cr, (101 + i * 35) * u, h - 39 * u, 24 * u)
+        paint(cr, c.get(color, c["accent"]))
+        cr.fill()
+    surface.flush()
+    return Gdk.MemoryTexture.new(w, h, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, GLib.Bytes.new(bytes(surface.get_data())), surface.get_stride())
 
 
 CSS = """
-* { font-family: "JetBrains Mono"; font-size: 15px; -gtk-icon-shadow: none; }
+* { font-family: "Adwaita Sans"; font-size: 15px; -gtk-icon-shadow: none; }
 window { background: none; color: @bright; }
-button { background: none; border: none; box-shadow: none; outline: none; text-shadow: none; color: @bright; font-weight: 400; min-height: 0; min-width: 0; padding: 0; border-radius: 8px; }
-button:active { background: @sel; }
+button { background: none; border: none; box-shadow: none; outline: none; text-shadow: none; color: @bright; font-weight: 400; min-height: 0; min-width: 0; padding: 0; border-radius: 14px; }
+button:active { background: alpha(@bright, .16); }
 button:disabled { opacity: .38; }
 button:focus-visible { box-shadow: inset 0 0 0 2px @accent; }
 .muted { color: @quiet; }
 .b { font-weight: 700; }
-.btn { min-height: 44px; padding: 0 18px; border: 1px solid @accent; color: @accent; font-weight: 700; }
-.btn.quiet { border-color: @hair; color: @bright; font-weight: 400; }
+.big { font-size: 19px; font-weight: 700; }
+.huge { font-size: 30px; font-weight: 800; }
+.small { font-size: 13px; }
+.btn { min-height: 46px; padding: 0 22px; border-radius: 23px; background: @accent; color: @onaccent; font-weight: 700; }
+.btn:active { background: alpha(@accent, .7); }
+.btn.quiet { background: @card; color: @bright; font-weight: 500; }
+.btn.bad { background: @closebg; color: @bright; }
 
-.bar { background: @darker; }
-.bar button { min-height: 44px; padding: 0 14px; }
-.nav { background: @darker; border-top: 1px solid @hair; padding: 6px 10px; }
-.nav button { min-width: 86px; padding: 0 4px; }
-.nav.narrow button { min-width: 66px; padding: 0 2px; }
-.nav label { font-size: 13px; }
-.count { min-width: 9px; padding: 1px 5px; border-radius: 10px; background: @accent; color: @onaccent; font-size: 12px; }
-.dk.here { background: @here; }
-.mark { min-height: 4px; border-radius: 2px; background: none; }
-.mark.open { background: @bright; min-width: 12px; }
-.mark.here { background: @accent; min-width: 40px; }
-
-.head { background: @dark; border-bottom: 1px solid @hair; padding: 2px 4px 2px 14px; }
-.head + .head { border-left: 1px solid @hair; }
-.head button { min-height: 44px; min-width: 22px; padding: 0 12px; }
-.head button label { font-size: 14px; }
-.head .t { font-size: 16px; font-weight: 700; }
-.head .x { background: @closebg; }
-.head .x:active { background: @red; }
+.bar { background: @darker; padding: 0 14px; }
+.bar.clear { background: none; }
+.bar label { font-weight: 600; font-size: 14px; }
+.bar button { min-height: 36px; padding: 0 10px; }
+.pill { min-width: 150px; min-height: 5px; border-radius: 3px; background: alpha(@bright, .8); }
+.nav { background: @darker; }
+.nav.clear { background: none; }
+.strip { background: rgba(0, 0, 0, .012); }
+.hint { background: @card; border-radius: 23px; min-width: 46px; min-height: 46px; }
 
 .home { background: @bg; }
-.time { font-size: 106px; font-weight: 700; letter-spacing: -6px; margin: -18px 0 -14px; }
-.date { font-size: 19px; }
-.when { background: alpha(@bg, .72); padding: 14px 16px 12px; }
-.card { background: @card; border-radius: 8px; }
-.cardh { min-height: 46px; padding: 0 12px; border-radius: 8px 8px 0 0; }
-.cardh label { font-weight: 700; }
-.addr { min-height: 50px; padding: 0 16px; border-radius: 25px; background: @darker; }
+.card { background: alpha(@bg, .9); border-radius: 24px; }
+.time { font-size: 104px; font-weight: 700; letter-spacing: -4px; margin: -22px 0 -16px; }
+.time, .date { text-shadow: 0 2px 12px alpha(@darker, .55); }
+.date { font-size: 20px; font-weight: 500; }
+.ap label { font-size: 14px; font-weight: 500; text-shadow: 0 1px 4px @darker, 0 0 2px @darker; }
+.dots box { min-width: 7px; min-height: 7px; border-radius: 4px; background: alpha(@bright, .5); }
+.dots box.on { min-width: 20px; background: @bright; }
+.dock { background: alpha(@bg, .8); border-radius: 30px; padding: 9px 12px; }
+.mark { min-width: 5px; min-height: 5px; border-radius: 3px; }
+.mark.open { background: @accent; }
+.badge { background: @red; color: #ffffff; min-width: 34px; min-height: 34px; border-radius: 17px; }
+.moving { opacity: .75; }
+.today { background: @accent; color: @onaccent; border-radius: 15px; font-weight: 700; }
+.day { min-width: 30px; min-height: 30px; font-size: 14px; }
+
+.addr { min-height: 50px; padding: 0 18px; border-radius: 25px; background: @card; }
 .addr label { color: @quiet; }
-.site { min-height: 44px; padding: 0 8px; }
+.site { min-height: 46px; padding: 0 6px; }
 .site label { font-size: 14px; }
-.dot { min-width: 32px; min-height: 32px; border-radius: 16px; background: @darker; font-weight: 700; }
-.big { font-size: 18px; font-weight: 700; }
-.small { font-size: 13px; }
-.art, .paper { border-radius: 8px; background: @darker; }
-.paper { background: #f7f4ec; color: #5a564c; border-radius: 4px; }
+.dot { min-width: 34px; min-height: 34px; border-radius: 17px; background: @card; font-weight: 700; }
+.art, .paper { border-radius: 18px; background: @card; }
+.paper { background: #f7f4ec; color: #5a564c; }
 .pl { min-width: 48px; min-height: 48px; border-radius: 24px; }
 .pl.main { background: @accent; }
-progressbar, progressbar trough, progressbar progress { min-height: 5px; border-radius: 3px; border: none; }
+progressbar, progressbar trough, progressbar progress { min-height: 6px; border-radius: 3px; border: none; }
 progressbar trough { background: @hair; }
 progressbar progress { background: @accent; }
-.mem progressbar, .mem progressbar trough, .mem progressbar progress { min-height: 12px; }
+.mem progressbar, .mem progressbar trough, .mem progressbar progress { min-height: 12px; border-radius: 6px; }
 .mem.full progressbar progress { background: @red; }
-.row { min-height: 46px; padding: 0 8px; }
-.x46 { min-width: 46px; min-height: 46px; border-radius: 23px; }
-.x46:active { background: @red; }
-.apps { background: alpha(@bg, .8); border-radius: 8px; }
-.ap { min-height: 84px; }
-.ap label { font-size: 14px; text-shadow: 0 1px 4px @darker, 0 0 2px @darker; }
+.row { min-height: 48px; padding: 0 8px; }
 
-.sheet { background: @bg; padding: 18px; }
+.under { padding: 48px 24px 28px; }
+.sheet { background: @bg; }
 .dim { background: alpha(@darker, .97); }
-.find { min-height: 50px; padding: 0 18px; border-radius: 25px; border: 2px solid @hair; background: @darker; color: @bright; font-size: 16px; box-shadow: none; outline: none; }
-.find:focus-within { border-color: @accent; }
-.tile { min-height: 104px; min-width: 118px; }
-.tile label { font-size: 14px; }
-.panel { background: @bg; padding: 18px; border-radius: 0 0 0 8px; }
-.qs { min-height: 64px; padding: 0 16px; background: @card; }
-.qs.on { background: @here; box-shadow: inset 0 0 0 1px @accent; }
-scale trough { min-height: 8px; border-radius: 4px; background: @hair; }
-scale highlight { background: @accent; border-radius: 4px; }
-scale slider { min-width: 28px; min-height: 28px; border-radius: 14px; background: @bright; }
-.sw { background: @card; border-radius: 8px; padding: 14px; }
-.sw .x { background: @closebg; min-height: 46px; padding: 0 14px; }
-.sw .go { min-height: 190px; min-width: 230px; background: @darker; }
+.find, entry { min-height: 52px; padding: 0 20px; border-radius: 26px; border: 2px solid transparent; background: @card; color: @bright; font-size: 16px; box-shadow: none; outline: none; }
+.find:focus-within, entry:focus-within { border-color: @accent; }
+.tile { min-height: 122px; min-width: 118px; border-radius: 22px; }
+.tile label { font-size: 14px; font-weight: 500; }
+.panel { background: @bg; border: 1px solid @hair; padding: 20px; border-radius: 28px; }
+.qs { min-height: 66px; padding: 0 18px; border-radius: 33px; background: @card; }
+.qs label { font-weight: 500; }
+.qs.on { background: @accent; }
+.qs.on label { color: @onaccent; }
+scale trough { min-height: 14px; border-radius: 7px; background: @card; }
+scale highlight { background: @accent; border-radius: 7px; }
+scale slider { min-width: 30px; min-height: 30px; border-radius: 15px; background: @bright; margin: -8px; }
+.sw .go { border-radius: 26px; background: @card; }
+.sw picture { border-radius: 26px; }
 .night { background: rgba(255, 110, 10, .2); }
 .pin { font-size: 34px; letter-spacing: 6px; }
-.key { min-width: 104px; min-height: 88px; background: @card; }
+.key { min-width: 104px; min-height: 88px; border-radius: 44px; background: @card; }
 .digit { font-size: 30px; }
 .opening label { font-size: 20px; font-weight: 700; }
+.store { background: @bg; }
+.chip { min-height: 42px; padding: 0 18px; border-radius: 21px; background: @card; font-weight: 500; }
+.chip.on { background: @accent; }
+.chip.on label { color: @onaccent; }
+.entry { padding: 12px; border-radius: 22px; background: @card; }
+.get { min-height: 38px; min-width: 74px; padding: 0 14px; border-radius: 19px; background: alpha(@accent, .18); color: @accent; font-weight: 700; }
+.thumb { padding: 8px 8px 12px; border-radius: 24px; background: @card; }
+.thumb.on { box-shadow: inset 0 0 0 3px @accent; }
+.shot { border-radius: 18px; background: @card; }
 scrollbar { opacity: .4; }
 """

@@ -2,8 +2,10 @@
 # Starts everything that runs beside the apps. Called by sway.
 swaymsg workspace home >/dev/null
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
-cp "$SHELL_DIR/t3.desktop" "$SHELL_DIR/keiyoushi.desktop" "$SHELL_DIR/tablet-browser.desktop" "$HOME/.local/share/applications/"
+cp "$SHELL_DIR"/*.desktop "$HOME/.local/share/applications/"
 install -m 755 "$SHELL_DIR/browse.py" "$HOME/.local/bin/tablet-browse"
+printf '#!/bin/sh\nexec python3 "%s/store.py" "$@"\n' "$SHELL_DIR" >"$HOME/.local/bin/tablet-store"
+chmod +x "$HOME/.local/bin/tablet-store"
 printf '[Default Applications]\nx-scheme-handler/http=tablet-browser.desktop\nx-scheme-handler/https=tablet-browser.desktop\n' >"$HOME/.config/mimeapps.list"
 update-desktop-database "$HOME/.local/share/applications"
 # Rnote's pen strokes show as pink blocks with GTK's basic (cairo) drawing, unless flat-strokes.so corrects them.

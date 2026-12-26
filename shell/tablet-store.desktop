@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=App Store
+Comment=Get apps that work on this tablet
+Exec=tablet-store apps
+Icon=system-software-install
+Categories=System;
+X-Purism-FormFactor=Workstation;Mobile;
+StartupNotify=false

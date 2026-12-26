@@ -159,10 +159,15 @@ PIN, anyone who holds the tablet can use the accounts on it.
 
 | Do | How |
 |---|---|
-| Home | Swipe up from the bottom, or the Home button |
-| All apps | Swipe up on Home |
+| Home | Swipe up from the bottom edge |
+| Open apps | Swipe up from the bottom edge and hold still for a moment. Swipe a card up to close that app; its buttons put another app beside it or fill the screen |
+| Next or previous app | Swipe sideways along the bottom edge |
+| Back | Swipe in from the left or right edge |
+| All apps | Swipe up on Home. Hold an app to put it on Home |
+| Search | Swipe down on Home |
 | Quick settings | Pull down from the top |
-| Close an app | Close at the top right, or Open apps and swipe its card up |
+| Change Home | Hold anywhere on it: add, move or remove apps and widgets, add pages |
+| More apps, themes | App Store and Themes, on Home |
 | Screen off and on | Power button. After a minute the tablet sleeps, and only that button wakes it |
 
 It stays awake while charging, playing sound, downloading or connected with SSH. **Alarms don't ring while it sleeps.**
@@ -196,7 +201,7 @@ apk add sway squeekboard angelfish plasma-integration breeze-icons rnote nautilu
   gnome-text-editor gnome-console gnome-calculator gnome-clocks gnome-weather gnome-control-center gnome-backgrounds \
   adwaita-icon-theme mesa-dri-gallium mesa-gl mesa-egl font-noto font-noto-cjk font-noto-arabic \
   dbus flatpak gnome-keyring xdg-desktop-portal xdg-desktop-portal-gtk \
-  swayidle gtk4-layer-shell py3-gobject3 py3-cairo font-jetbrains-mono
+  swayidle wtype adwaita-fonts-sans gtk4-layer-shell py3-gobject3 py3-cairo font-jetbrains-mono
 sh preview/run.sh
 ```
 
@@ -212,7 +217,7 @@ flatpak install --user flathub dev.diegovsky.Riff info.febvre.Komikku
 The idle clock shows after two minutes without a touch. To see it sooner, use quick settings (tap the Wi-Fi icon), or
 start the preview with `IDLE_SECONDS=20 sh preview/run.sh`.
 
-Back, Home and Open apps are at the bottom left. Close is at the top right of every app.
+The gestures are the same as on the tablet, with the mouse button held down.
 
 On Windows, move the window with **Win + Shift + arrow**. Moving it with a script stops clicks
 from reaching it.

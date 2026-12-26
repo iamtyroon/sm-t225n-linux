@@ -1,5 +1,5 @@
 // The start-up animation with its sound, and the "shutting down" screen. No libraries, so it also runs in the initramfs.
-//   gta7lite-splash boot      animation and sound; TERM fades out and lets the desktop have the screen
+//   gta7lite-splash boot      animation and sound ("boot quiet": no sound); TERM fades out and lets the desktop have the screen
 //   gta7lite-splash off       "SHUTTING DOWN" and three dots, until the power goes
 //   gta7lite-splash render boot|off FROM TO   60 grey 800x1340 pictures a second to stdout, to look at on a PC
 //   gta7lite-splash sound     only the sound
@@ -28,7 +28,7 @@ enum { PW = 800, PH = 1340 };         // the panel stands upright
 static uint8_t grey[PH][PW];
 static uint32_t colour[256];
 // Each core draws the whole picture, but only its own rows: every CORES-th strip of 16.
-enum { CORES = 4 };
+enum { CORES = 6 };
 static __thread int core;
 static __thread float zoom = 1, shake_x, shake_y;
 #define MINE(y) ((y) / 16 % CORES == core)
@@ -363,7 +363,7 @@ static void *play(void *unused) {
 
 // ---- the screen
 
-static struct { uint32_t id; uint8_t *mem; int pitch; } page[2];
+static struct { uint32_t id; uint8_t *mem; int pitch; } page[3]; // one on screen, one waiting for the screen, one being drawn
 static void *u(void *p) { return p; }
 #define PTR(p) ((uint64_t)(uintptr_t)u(p))
 
@@ -384,7 +384,7 @@ static int screen(uint32_t *crtc) {
   if (ioctl(fd, DRM_IOCTL_MODE_GETCONNECTOR, &c) < 0) return perror("screen"), -1; // this finds the modes
   c = (struct drm_mode_get_connector){.connector_id = connectors[0], .modes_ptr = PTR(modes), .count_modes = 8};
   if (ioctl(fd, DRM_IOCTL_MODE_GETCONNECTOR, &c) < 0 || !c.count_modes) return perror("screen"), -1;
-  for (int i = 0; i < 2; i++) {
+  for (int i = 0; i < 3; i++) {
     struct drm_mode_create_dumb d = {.width = PW, .height = PH, .bpp = 32};
     if (ioctl(fd, DRM_IOCTL_MODE_CREATE_DUMB, &d) < 0) return perror("picture"), -1;
     struct drm_mode_fb_cmd2 f = {.width = PW, .height = PH, .pixel_format = 0x34325258 /* XR24 */, .handles = {d.handle}, .pitches = {d.pitch}};
@@ -436,21 +436,26 @@ int main(int argc, char **argv) {
   signal(SIGTERM, shutting ? SIG_IGN : leave);
   signal(SIGHUP, SIG_IGN);
   if (!shutting) freopen("/dev/gta7lite-splash.log", "w", stderr), setlinebuf(stderr); // of all folders, only /dev outlives the initramfs
+  // The driver waits for the screen twice for every picture, which halves the smoothness of everything. Once is enough.
+  FILE *twice = fopen("/sys/module/t220_simpledrm/parameters/vsync", "w");
+  if (twice) fputs("N", twice), fclose(twice);
   uint32_t crtc;
   int fd = screen(&crtc), frames = 0;
   if (fd < 0) return 1;
   pthread_t player;
-  int playing = !shutting && !pthread_create(&player, 0, play, 0);
+  int playing = !shutting && argc < 3 && !pthread_create(&player, 0, play, 0);
   double left = 0, start = now();
   began = start;
-  for (int back = 1;; back ^= 1, frames++) {
+  char event[64];
+  for (int back = 1, waiting = 0;; back = (back + 1) % 3, frames++) {
     double t = now();
     if (leaving && !left) left = t;
     float light = left ? 1 - part(t - left, 0, .4f) : 1;
     draw(shutting, t - start, page[back].mem, page[back].pitch, light);
+    if (waiting && read(fd, event, sizeof event) < 0) usleep(16000);
     struct drm_mode_crtc_page_flip flip = {.crtc_id = crtc, .fb_id = page[back].id, .flags = DRM_MODE_PAGE_FLIP_EVENT};
-    char event[64];
-    if (ioctl(fd, DRM_IOCTL_MODE_PAGE_FLIP, &flip) < 0 || read(fd, event, sizeof event) < 0) usleep(16000);
+    waiting = ioctl(fd, DRM_IOCTL_MODE_PAGE_FLIP, &flip) == 0;
+    if (!waiting) usleep(16000);
     if (light == 0) break;
   }
   if (playing) pthread_join(player, 0);
