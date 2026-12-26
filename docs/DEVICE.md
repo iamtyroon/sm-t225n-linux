@@ -14,7 +14,7 @@ Read over ADB from the tablet on 2026-12-24, before any changes to its system pa
 | Android | 14, One UI 6.1, security patch 2025-01-01 |
 | Firmware | `T225NDXS9EYA4` |
 | Stock kernel | 4.19.191 |
-| Bootloader | Locked; Knox intact; Android reports OEM unlocking allowed |
+| Bootloader | Locked then; unlocked on 2026-12-26, which tripped Knox |
 
 ## Partitions that matter
 

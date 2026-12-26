@@ -1,12 +1,16 @@
-# Replicate this on your own tablet
-
-This guide grows as steps are proven. **It is not complete enough to install from yet.**
+# Install this on your own tablet
 
 | Mark | Meaning |
 |---|---|
 | Proven | Done on our SM-T225N |
 | Documented | Works for someone else, on this or a related model |
-| Not ready | Not written or not tried |
+| Untested | Should work, but nobody has done it exactly like this |
+
+**What to expect.** Most of a day, mainly building and downloading. You need a PC with Linux, or Windows with WSL, and about
+40 GB of free space. We installed once, on one tablet, and fixed things on the running tablet afterwards. Nobody has
+yet followed this page from start to finish, so read it all first. If something differs, stop and look in [LOG.md](LOG.md).
+
+Only want to look? [Try the interface on a PC](#try-the-interface-on-a-pc-proven).
 
 ## 1. Check that your tablet matches (Proven)
 
@@ -25,36 +29,166 @@ Continue only if:
 - the model is `SM-T225N`. Other models can differ
 - the platform is `mt6765`
 - `getevent` lists `himax-touchscreen`. Samsung fitted several touch chips to this model
-- `userdata` is `mmcblk0p51`
+- `boot` is `mmcblk0p38` and `userdata` is `mmcblk0p51`
 
 If USB charges but shows no data, flip the USB-C plug. That fixed it for us.
 
-## 2. Get the sources (Proven for the default set; kernel and images not yet downloaded with this script)
+## 2. Build (Proven, except where noted)
 
-On Linux, WSL or Git Bash:
-
-```bash
-./scripts/fetch-upstream.sh            # patches, guides and tools
-./scripts/make-boot-theme.py           # start-up animation, needed by the image; uses Pillow
-./scripts/fetch-upstream.sh kernel     # kernel source; use a Linux filesystem
-./scripts/fetch-upstream.sh images     # test images, about 1 GB
-```
-
-Files land in `upstream/`, which Git ignores. Versions are pinned and downloads are checked.
-
-### Build the kernel (Proven)
-
-Run as root in Alpine Linux 3.25. On Windows, Alpine in WSL works. Needs about 15 GB of space.
+Everything here runs as root in Alpine Linux 3.25. On Windows, use Alpine in WSL.
 
 ```sh
-sh scripts/setup-build-env.sh       # Debian 11 and Clang 12.0.5 in /opt/t225-build
-sh scripts/build-kernel.sh stock    # optional: the unmodified kernel
-sh scripts/build-kernel.sh linux    # patched, with Wi-Fi and Bluetooth modules
+./scripts/fetch-upstream.sh          # needs bash, git and curl
+python3 scripts/make-boot-theme.py   # start-up animation; needs Pillow (py3-pillow)
+sh scripts/setup-build-env.sh        # Debian 11 and Clang 12.0.5 in /opt/t225-build
+sh scripts/build-kernel.sh linux     # about 15 GB of space
+OUT=/root/tablet-out TIMEZONE=Europe/London sh scripts/build-image.sh
 ```
 
-Results land in `/opt/t225-build/out/linux`. They have **not been started on a tablet yet**.
+`OUT` must be outside this repo. You get:
 
-### Preview the interface (Proven)
+| File | What it is |
+|---|---|
+| `$OUT/boot.img` | Kernel and starter, for the `boot` partition |
+| `/opt/pmos/rootfs.img` | The system, about 6 GB, for the `userdata` partition |
+| `$OUT/password.txt` | The password of the user `tablet` |
+| `$OUT/ssh_key` | The key to log in with SSH. **Never publish these two** |
+
+Note both checksums that the build prints at the end.
+
+**Not rebuilt since the last changes.** We built and installed the full image once, then made later changes on the running
+tablet and copied them here. Rebuilding from this repo is still being checked.
+
+## 3. Back up (Documented)
+
+Follow [BACKUP.md](BACKUP.md). We skipped this, at the owner's own risk. Samsung's firmware can bring Android back, but not
+your IMEI and radio calibration if those partitions get damaged. Nothing on this page writes to them.
+
+## 4. Unlock the bootloader (Proven)
+
+**Erases everything and trips Knox permanently.** Remove your Google and Samsung accounts first.
+
+1. In Developer options, turn on **OEM unlocking**.
+2. Restart with the cable in the PC and hold **Volume Up + Volume Down** until a warning screen shows.
+3. **Long-press Volume Up**, then confirm. A short press goes to download mode instead and unlocks nothing.
+4. Let Android start once, and check that the tablet still works.
+
+From now on every start shows a yellow warning. Press **Power** once to continue.
+
+## 5. Write the kernel (Proven)
+
+Use [odin4](https://github.com/Llucs/odin4) on Linux. Its ready-made version did not run on Alpine, so we built 7.3.1 from source.
+
+<details><summary>On Windows: give the USB port to WSL</summary>
+
+Install [usbipd-win](https://github.com/dorssel/usbipd-win). It needs WSL's NAT network mode, which is the default. When the
+tablet is in download mode, in PowerShell as administrator the first time:
+
+```powershell
+usbipd list
+usbipd bind --busid <bus id of 04e8:685d>
+usbipd attach --wsl --busid <bus id>
+```
+
+After step 6 starts, the tablet is another device, `18d1:d001`. Bind and attach that one too.
+
+</details>
+
+1. Go to download mode: the same buttons as before, then a **short** press of Volume Up.
+2. Check, then write:
+
+```sh
+cp "$OUT/boot.img" boot.img && tar -H ustar -cf boot.tar boot.img
+odin4 -l                                  # must list the tablet
+odin4 --check-only -a boot.tar
+odin4 --reboot -a boot.tar
+```
+
+Before this we also wrote a `vbmeta` with verification turned off and a custom recovery (OrangeFox). Android then restarted
+in a loop and the recovery never appeared, so it is not used here. **We don't know if the `vbmeta` is needed.** If the tablet
+refuses to start our kernel, that is the first thing to look at.
+
+## 6. Write the system (Proven)
+
+With our kernel and no system, the tablet stops at a simple shell and appears on the PC as a USB network card. The tablet is
+`172.16.42.1`.
+
+```sh
+telnet 172.16.42.1                        # on the PC: opens the tablet's shell
+```
+
+In that shell. **Check the name first. The wrong partition can ruin the tablet for good:**
+
+```sh
+grep PARTNAME /sys/class/block/mmcblk0p51/uevent     # must say userdata
+nc -l -p 9000 | dd of=/dev/mmcblk0p51 bs=1M; sync
+```
+
+On the PC, in another window. It took 6 minutes:
+
+```sh
+nc -w 5 172.16.42.1 9000 < /opt/pmos/rootfs.img
+stat -L -c %s /opt/pmos/rootfs.img        # the size, for the check below
+```
+
+Back in the tablet's shell, read it back. The result must equal the checksum from step 2:
+
+```sh
+echo 3 > /proc/sys/vm/drop_caches
+dd if=/dev/mmcblk0p51 bs=4096 count=$((SIZE / 4096)) | sha256sum
+reboot -f
+```
+
+Press Power at the yellow warning. The home screen should appear.
+
+## 7. First start (Proven)
+
+Over the cable:
+
+```sh
+ssh -i "$OUT/ssh_key" tablet@172.16.42.1
+sudo resize2fs /dev/loop0p2               # use the whole storage; takes seconds
+```
+
+Then on the tablet: **Settings > Wi-Fi**, and set a PIN in quick settings (pull down from the top) if you want one. Without a
+PIN, anyone who holds the tablet can use the accounts on it.
+
+- **Keiyoushi:** open it, then **Browse > Extension**.
+- **Spotify:** open Music and log in. Needs Premium. Not tried by us yet.
+
+## 8. Everyday use
+
+| Do | How |
+|---|---|
+| Home | Swipe up from the bottom, or the Home button |
+| All apps | Swipe up on Home |
+| Quick settings | Pull down from the top |
+| Close an app | Close at the top right, or Open apps and swipe its card up |
+| Screen off and on | Power button. After a minute the tablet sleeps, and only that button wakes it |
+
+It stays awake while charging, playing sound, downloading or connected with SSH. **Alarms don't ring while it sleeps.**
+
+## 9. Update without buttons (Proven)
+
+The tablet must be awake and on Wi-Fi. This keeps your files.
+
+```sh
+export KEY=$OUT/ssh_key PASSWORD_FILE=$OUT/password.txt
+scripts/update-tablet.sh <address>                    # our interface; open apps stay open
+scripts/update-tablet.sh <address> kernel boot.img    # kernel; checks it and keeps the old one
+```
+
+After a kernel update, press Power at the yellow warning. The old kernel is kept in `/var/lib/boot-previous.img`. If a new one
+does not start, write the old `boot.img` again as in step 5.
+
+Apps and system, on the tablet: `flatpak update` and `sudo apk upgrade` (both untested here).
+
+## Back to Android (Documented)
+
+Flash Samsung's full firmware for your exact model. Never use one with an **older bootloader revision**; that can permanently
+break the tablet. Knox stays tripped. See [BACKUP.md](BACKUP.md).
+
+## Try the interface on a PC (Proven)
 
 In the same Alpine system, with a graphical session (WSL has one built in):
 
@@ -84,31 +218,7 @@ Back, Home and Open apps are at the bottom left. Close is at the top right of ev
 On Windows, move the window with **Win + Shift + arrow**. Moving it with a script stops clicks
 from reaching it.
 
-## 3. Back up (Documented)
-
-Follow [BACKUP.md](BACKUP.md). Do not continue without two matching backups.
-
-## 4. Unlock the bootloader (Documented)
-
-**Erases everything and trips Knox permanently.** Remove your Google and Samsung accounts first.
-
-1. In Developer options, turn on **OEM unlocking**.
-2. Turn the tablet off. Hold **Volume Up + Volume Down** and plug in USB.
-3. At the warning screen, **long-press Volume Up**, then press Volume Up to confirm.
-4. Let Android start once, and connect to Wi-Fi.
-
-## 5. Install a custom recovery (Not ready)
-
-A recovery for the SM-T225 exists, but its author warns that touch depends on the panel and
-firmware. Keep a USB mouse and adapter handy. Exact steps will follow once tested.
-
-## 6. Install Linux (Not ready)
-
-## 7. Wi-Fi and sound (Not ready)
-
-## 8. Apps (Not ready)
-
 ## If you use the third-party alpha image
 
-It has a published default password (`1234`). Change it, and regenerate the SSH host keys with
+We never used it. It has a published default password (`1234`). Change that, and regenerate the SSH host keys with
 `rm /etc/ssh/ssh_host_* && ssh-keygen -A`, before connecting to any network.

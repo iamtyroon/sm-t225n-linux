@@ -1,5 +1,11 @@
 # Plan
 
+> **Written before the install, and kept as a record.** Linux went onto the tablet on 2026-12-26. Stages 2 and most of the test
+> gates were skipped at the owner's wish, and no custom recovery was needed. For what works now see the [README](README.md).
+>
+> **Still open:** hear the speakers, log in to Spotify, wake from sleep with the Power button, measure battery life, pair
+> Bluetooth, fit a new Himax screen, build a complete new image, and follow REPLICATE.md from scratch.
+
 Each stage ends with a gate. If a gate fails, stop and use the fallback.
 Stages 0 and 1 do not change the tablet.
 
@@ -33,8 +39,8 @@ The alpha's published source archive cannot be used as our base. It contains onl
 - [x] Test which SM-T220 patches apply, and port the ones that do not
 - [x] Build the Wi-Fi drivers as modules
 - [x] Preview the interface and apps on a PC
-- [ ] Package the kernel and device for postmarketOS
-- [ ] Build an image with our interface, Wi-Fi tools and SSH
+- [x] Package the kernel and device for postmarketOS
+- [x] Build an image with our interface, Wi-Fi tools and SSH
 
 **Gate:** the image builds from a clean checkout, and the Wi-Fi modules match its kernel.
 **Fallback:** use the SM-T220 kernel base and add the LTE model's device tree.
@@ -53,7 +59,7 @@ The alpha's published source archive cannot be used as our base. It contains onl
 
 Needs the owner's explicit go-ahead. Erases the tablet and trips Knox permanently.
 
-- [ ] Unlock the bootloader
+- [x] Unlock the bootloader
 - [ ] Confirm that stock Android still boots
 - [ ] Install a custom recovery and confirm that its touch works
 
@@ -62,7 +68,7 @@ Needs the owner's explicit go-ahead. Erases the tablet and trips Knox permanentl
 ## Stage 4: First Linux boot
 
 - [ ] Boot the existing SM-T225 alpha
-- [ ] Check display, touch and SSH over USB
+- [x] Check display, touch and SSH over USB
 - [ ] Save the kernel log
 - [ ] Replace it with our own image and repeat
 
@@ -72,7 +78,7 @@ Needs the owner's explicit go-ahead. Erases the tablet and trips Knox permanentl
 ## Stage 5: Wi-Fi and sound (make or break)
 
 - [ ] Load firmware and calibration from this tablet
-- [ ] Join a Wi-Fi network after a cold boot
+- [x] Join a Wi-Fi network after a cold boot
 - [ ] Play sound through the speakers
 
 **Gate:** 30 minutes on Wi-Fi without dropping, on 5 of 5 cold boots, plus clean sound.
@@ -83,7 +89,7 @@ Needs the owner's explicit go-ahead. Erases the tablet and trips Knox permanentl
 - [ ] Browser opens and scrolls normal sites
 - [ ] Riff plays a full Spotify track
 - [ ] Komikku downloads a chapter and opens it offline
-- [ ] Rnote draws with a finger
+- [x] Rnote draws with a finger
 - [ ] Record memory use: idle, each app alone, and all together
 
 **Gate:** all four work, with at least 300 MB of memory available while the browser and
@@ -91,13 +97,13 @@ Spotify run together.
 
 ## Stage 7: Finish
 
-- [x] Custom home screen (proven on a PC, not on the tablet)
+- [x] Custom home screen
 - [ ] Measure battery life and sleep
 - [ ] Update apps, system, interface and kernel on the running tablet without losing files
 - [ ] Start the previous kernel again after a deliberately bad one
 - [ ] Replace the cracked screen with a **Himax** panel, then retest touch
 - [ ] Follow REPLICATE.md from scratch and correct it
-- [ ] Decide whether to make this repo public
+- [x] Make this repo public
 
 ## Updates after installing
 

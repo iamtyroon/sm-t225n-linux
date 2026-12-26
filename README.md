@@ -1,68 +1,81 @@
 # Linux on the Samsung Galaxy Tab A7 Lite LTE (SM-T225N)
 
-Replacing Android with postmarketOS and our own light interface on a tablet nobody was using.
+Android replaced by postmarketOS with a light touch interface of our own, on a tablet nobody was using.
 
-> **Status: runs on one real SM-T225N since 2026-12-26.** Screen, touch, Wi-Fi, storage, brightness and our interface
-> work; see [LOG.md](docs/LOG.md) for what is untested. The install steps in [REPLICATE.md](docs/REPLICATE.md) are
-> not updated for it yet.
+![Home screen on the tablet](docs/images/home.jpg)
 
-> **Warning.** Unlocking the bootloader erases the tablet and permanently trips the Knox
-> fuse. A bad flash can leave it unusable. You do this at your own risk.
+> **Status: runs on one real SM-T225N since 2026-12-26.** It is a one-person project, not a finished product.
+> [How to install it](docs/REPLICATE.md) · [What was tried, and what failed](docs/LOG.md)
 
-## Goal
+> **Warning.** Unlocking the bootloader erases the tablet and permanently trips the Knox fuse. A bad flash can leave it
+> unusable. You do this at your own risk.
 
-A light Linux tablet that can do four things:
+## What you get
 
-| Need | Planned app |
+| Need | App |
 |---|---|
 | Browse the web | Angelfish |
-| Spotify (Premium account) | Riff, from Flathub |
-| Read and download manga | Komikku (its own sources, not Mihon's) |
-| Sketch with a capacitive stylus | Rnote |
+| Spotify (Premium account) | Riff |
+| Manga | Komikku, or Keiyoushi: Mihon's extensions through Suwayomi, which runs only while its window is open |
+| Draw | Rnote |
+| Your computer's coding threads | T3 Code's web app |
 
-Not goals: calls, texts, cameras, GPS.
+- Home, search, open apps, quick settings and 23 themes, sideways or upright, with auto-rotate
+- Slides that follow your finger at 60 frames a second, without a graphics driver
+- On-screen keyboard, PIN lock, night light, screenshots, idle clock
+- The display powers off and the tablet sleeps when the screen is off
+- Updates over Wi-Fi
 
-## Hardware status
+![Quick settings](docs/images/quick-settings.jpg)
 
-| Part | Status here | Evidence from other ports |
-|---|---|---|
-| Boot, display, touch, USB | Not tried | Reported working on the SM-T225 |
-| Wi-Fi, speakers | Not tried | Reported working on the SM-T220 |
-| Bluetooth | Not tried | Finds devices on the SM-T220; pairing barely tested |
-| Graphics acceleration | Not tried | Unfinished; expect slow video and drawing |
-| Cameras, GPS | Not planned | Not working on the SM-T220 |
-| Modem | Not planned | Untested on the SM-T225 |
+## What works
 
-## See it on a PC first
+| Part | Status on our SM-T225N |
+|---|---|
+| Start-up | Works, desktop about 15 to 20 seconds after the bootloader. Press Power at its "unlocked" warning each time |
+| Screen, touch, brightness, USB, storage | Works |
+| Wi-Fi | Works, with protected management frames (PMF) turned off |
+| Bluetooth | Turns on. Pairing not tried; Bluetooth sound is not set up |
+| Speakers | Sound plays without errors, but nobody has confirmed hearing it |
+| Accelerometer | Works. Which way is up was tested only with made-up values |
+| Battery percentage | Estimated from the voltage; the driver only says -1 |
+| Sleep | Works when woken by a timer. Waking with the Power button and battery life are not measured |
+| Video | Right speed, but only about 17 to 22 frames a second at 480p |
+| Graphics chip | Not used. Everything is drawn by the processor |
+| Riff login and playback, T3 sign-in | Not tried on the tablet |
+| Cameras, GPS, calls, mobile data | Not planned |
 
-`preview/run.sh` opens the tablet's interface and apps in a window on Windows (WSL) or Linux.
-See [REPLICATE.md](docs/REPLICATE.md). It cannot show the tablet's real speed or drivers.
-
-## Interface mockup
-
-Open `ui/tablet-ui.html` in a browser. It is a clickable design for this tablet's 1340x800 screen,
-built from [omarchy-phone](https://github.com/Expatrocious/omarchy-phone). Its music, manga,
-web and T3 content is made up, and its memory figures are estimates. To change it, edit the files in `ui/` and run
-`node build.mjs` there.
+Memory: about 0.55 GB of 2.7 GB used just after starting. Idle with the screen on, the processor is 1 % busy.
 
 ## Where to look
 
-- [PLAN.md](PLAN.md): the stages, and what must pass before moving on
-- [docs/REPLICATE.md](docs/REPLICATE.md): how to do this on your own tablet
+- [docs/REPLICATE.md](docs/REPLICATE.md): install it on your own tablet, or try the interface on a PC
 - [docs/BACKUP.md](docs/BACKUP.md): backing up and restoring; **read before touching anything**
+- [docs/LOG.md](docs/LOG.md): what was tried, when, and what happened
 - [docs/DEVICE.md](docs/DEVICE.md): what is inside this tablet
 - [docs/T3.md](docs/T3.md): controlling your computer's T3 Code threads from the tablet
 - [docs/SOURCES.md](docs/SOURCES.md): the projects this builds on, with pinned versions
-- [docs/LOG.md](docs/LOG.md): what was tried, when, and what happened
+- [PLAN.md](PLAN.md): the original plan and what is left
 
-## Backups are not in this repo
+| Folder | What is in it |
+|---|---|
+| `kernel/` | Patches and settings for the kernel |
+| `pmos/` | postmarketOS packages for this tablet |
+| `shell/` | The interface: Python, GTK 4 and sway |
+| `scripts/` | Build the kernel and image, update a running tablet |
+| `preview/` | The interface in a window on a PC |
+| `ui/` | The first design, a clickable page: open `ui/tablet-ui.html`. Its content is made up |
 
-A partition backup contains the tablet's IMEI, radio calibration and device keys, so it
-must never be uploaded, even to a private repo. This repo holds the instructions instead.
-Samsung firmware is not included either; take it from your own tablet.
+## What is not in this repo
+
+- **Backups.** They contain the tablet's IMEI, radio calibration and device keys. Never upload one, even privately.
+- **Samsung's and MediaTek's firmware.** The image build downloads it from LineageOS's vendor files.
+- **The start-up animation's pictures.** They are fan art of a Ubisoft game without a licence, so a script fetches them.
+
+This is an unofficial project, not connected to Samsung, Spotify, Ubisoft, Omarchy or postmarketOS.
 
 ## Licence
 
-Original work here is MIT (see [LICENSE](LICENSE)). `ui/` builds on omarchy-phone and Omarchy
-(both MIT); see [ui/NOTICE.md](ui/NOTICE.md). Everything in `kernel/` is GPL-2.0, like the
-kernel. The patch there is mostly the work of the SM-T220 port; see [SOURCES.md](docs/SOURCES.md).
+Original work here is MIT (see [LICENSE](LICENSE)). `ui/` and the themes, icons and wallpapers in `shell/assets/` build on
+omarchy-phone and Omarchy (both MIT); see [ui/NOTICE.md](ui/NOTICE.md). Everything in `kernel/` is GPL-2.0, like the kernel.
+Most of the first patch there is the work of the SM-T220 port; see [SOURCES.md](docs/SOURCES.md).

@@ -18,7 +18,7 @@ Gmail, Google Calendar, Drive, Photos, Maps, Keep, Meet, Messages, Docs, Sheets,
 
 ## Omarchy theme backgrounds (MIT)
 
-The wallpapers in `wallpapers/` come from Omarchy's `omarchy-themes-backgrounds` package, Copyright (c) David Heinemeier Hansson,
+The wallpapers in `wallpapers/`, and the JPEG copies in `../shell/assets/wallpapers/`, come from Omarchy's `omarchy-themes-backgrounds` package, Copyright (c) David Heinemeier Hansson,
 resized and converted to WebP by `tools/build-assets.py`.
 
 ## JetBrains Mono (SIL Open Font License 1.1)
