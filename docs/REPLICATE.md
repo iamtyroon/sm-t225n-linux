@@ -159,9 +159,9 @@ PIN, anyone who holds the tablet can use the accounts on it.
 
 | Do | How |
 |---|---|
-| Home | Swipe up from the bottom edge |
-| Open apps | Swipe up from the bottom edge and hold still for a moment. Swipe a card up to close that app; its buttons put another app beside it or fill the screen |
-| Next or previous app | Swipe sideways along the bottom edge |
+| Home | Flick up from the bottom edge |
+| Open apps | Swipe up slowly from the bottom edge, or stop on the way. Swipe sideways through the cards, tap one to open it, swipe it up to close it. The buttons below put another app beside it or fill the screen |
+| Next or previous app | Swipe sideways along the bottom edge. Right is the older one |
 | Back | Swipe in from the left or right edge |
 | All apps | Swipe up on Home. Hold an app to put it on Home |
 | Search | Swipe down on Home |

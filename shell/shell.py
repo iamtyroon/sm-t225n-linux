@@ -2,8 +2,8 @@
 """The tablet's interface: home pages, the status bar, gestures, open apps, all apps and quick settings, around real apps.
 Runs inside sway, which places the windows. Each app gets its own workspace; "home" is the empty one.
 
-Gestures: up from the bottom edge is Home, and holding there shows the open apps. Along the bottom edge: the previous or
-next app. In from the left or right edge: Back. Down from the top: quick settings."""
+Gestures: up from the bottom edge shrinks the app into a card. A flick is Home, a slower one or a stop shows the open apps
+(overview.py). Along the bottom edge: the previous or next app. In from the left or right edge: Back. Down from the top: quick settings."""
 import ctypes, json, os, signal, subprocess, sys, time
 from pathlib import Path
 
@@ -18,6 +18,7 @@ import cable, data, weather
 from home import WIDGETS, Home
 from look import Look
 from motion import CLOSE, Slide
+from overview import AWAY, FLICK, SMALL, Overview, picture, speed
 from sway import Sway
 from widgets import box, button, clear, label
 
@@ -61,7 +62,7 @@ class Shell(Gtk.Application):
         self.queued = 0
         self.closing = {}  # windows asked to close, and when
         self.used, self.shots, self.shooting = {}, {}, 0  # by window: when it was last in front, and a picture of it
-        self.walk = [], 0  # the order of the apps while swiping from one to the next, and when that was
+        self.walk = [], 0, ""  # the order of the apps while swiping from one to the next, when that was, and which one was in front then
         self.typing, self.warned, self.awake = False, 100, None
         self.launched = self.night = None
         self.leaving = False  # home is sliding over an app
@@ -87,6 +88,7 @@ class Shell(Gtk.Application):
         self.a11y = Gio.Settings.new("org.gnome.desktop.a11y.applications")
         self.music = data.Music(self.music_changed)
         self.home = Home(self)
+        self.overview = Overview(self, BAR, NAV)
         self.sway = Sway(self.sway_event)
         self.pull_nav()
         self.build()
@@ -273,8 +275,7 @@ class Shell(Gtk.Application):
             self.home.update()
         self.draw_dock()
         self.dress()
-        if self.sheet_kind == "switcher":
-            self.switcher()
+        self.overview.update()
         return False
 
     def dress(self):
@@ -284,7 +285,7 @@ class Shell(Gtk.Application):
         for w in (self.bar, self.nav):
             (w.get_child().add_css_class if clear_ else w.get_child().remove_css_class)("clear")
         self.b_keys.set_visible(not home and not self.sheet)
-        self.dock.set_visible(self.space == "home" and not self.leaving)
+        self.dock.set_visible(self.space == "home" and not self.leaving and (self.sheet_kind != "switcher" or self.dock.get_visible()))  # else it would come up over the cards
         for w, _ in self.sides:
             w.set_visible(self.space != "home" or bool(self.sheet) or self.home.editing)
 
@@ -295,25 +296,33 @@ class Shell(Gtk.Application):
             GLib.timeout_add_seconds(wait, self.shoot, self.shooting, self.space)
 
     def shoot(self, run, space):
-        here = [w for w in self.windows if w["ws"] == space]
-        if run != self.shooting or space != self.space or self.sheet or self.leaving or not here:
-            return False
+        if run == self.shooting and space == self.space:
+            self.grab()
+        return False
+
+    def grab(self, then=lambda: None):
+        """Takes a picture of the app in front, for its card."""
+        here, space = [w for w in self.windows if w["ws"] == self.space], self.space
+        if self.sheet or self.leaving or not here:
+            return then()
         w, h = self.shape()
         full = any(x["full"] for x in here)
         area = f"0,{0 if full else BAR} {w}x{h if full else h - BAR - NAV}"
 
         def done(p, result):
-            ok, raw, _ = p.communicate_finish(result)
-            if not ok or not p.get_successful() or self.sheet or self.leaving or space != self.space:
-                return  # something came over it meanwhile
-            pix = GdkPixbuf.Pixbuf.new_from_stream(Gio.MemoryInputStream.new_from_bytes(raw), None)
-            for x in here:
-                self.shots[x["id"]] = Gdk.Texture.new_for_pixbuf(pix)
-        try:
-            Gio.Subprocess.new(["grim", "-t", "ppm", "-s", "0.45", "-g", area, "-"], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE).communicate_async(None, None, done)
+            try:
+                ok, raw, _ = p.communicate_finish(result)
+                if ok and p.get_successful() and not self.sheet and not self.leaving and space == self.space:  # else something came over it
+                    shot = picture(raw.get_data(), SMALL)
+                    for x in here:
+                        self.shots[x["id"]] = shot
+            except (GLib.Error, ValueError):
+                pass  # then its card shows the last picture, or the icon
+            then()
+        try:  # grim could make it smaller itself, but takes five times as long for that
+            Gio.Subprocess.new(["grim", "-t", "ppm", "-g", area, "-"], Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE).communicate_async(None, None, done)
         except GLib.Error:
-            pass  # then recent apps show their icon
-        return False
+            then()
 
     def shrink_unfull(self, small):
         """After a moment only a faint corner button is left, so it does not cover the picture."""
@@ -389,6 +398,8 @@ class Shell(Gtk.Application):
     # ---------- home ----------
     def go_home(self):
         """Home slides up over the app."""
+        if self.sheet_kind == "switcher":
+            return self.overview.go_home()
         self.close_sheet()
         if self.space == "home" and not self.leaving:
             return
@@ -486,86 +497,120 @@ class Shell(Gtk.Application):
         return strip, arrow
 
     def pull_nav(self):
-        """The bottom edge. Up: Home, or the open apps if the finger stops on the way. Sideways: another app."""
-        hand = {}
+        """The bottom edge. Up from an app: it shrinks into its card. Sideways: the app beside it comes along.
+        Up from home: all apps, or the open ones if the finger stops on the way."""
+        hand, cards = {}, self.overview
+
+        def ready(run):
+            """The picture of the app is there, or it took too long."""
+            if run is hand.get("run") and not hand.get("ready"):
+                hand["ready"] = True
+                if hand.get("cards"):
+                    start()
+
+        def start():
+            if not cards.window and not self.sheet:
+                if self.typing:
+                    self.keys(False)
+                cards.begin(0, -1 if self.space == "home" else None)
+            if hand.get("cards") and cards.window:
+                hand["s"], hand["z"] = cards.s, cards.z
+                follow()
+                if "end" in hand:
+                    let_go()
+
+        def follow():
+            x, y = hand["x"], hand["y"]
+            if cards.see_through:
+                return cards.follow(0, max(-1, hand["s"] + x / cards.step_x()))
+            z = max(0, hand["z"] - y / cards.travel())
+            if hand["way"] == "side" and hand["z"] < 1:
+                z = max(min(z, .3), min(.08, abs(x) / 900))
+            cards.follow(1 + (z - 1) * .35 if z > 1 else z, hand["s"] + x / cards.step_x())
 
         def paused(run):
-            if hand.get("run") == run and hand.get("way") == "up" and hand["y"] < -self.room() * .1 and not hand.get("done"):
-                hand["done"] = True
-                self.switcher()
-                if self.leaving:
-                    GLib.timeout_add(330, lambda: self.home_dropped() and False)
+            if hand.get("stops") is not run or "end" in hand:
+                return False
+            hand["held"] = True
+            if hand.get("pair") and self.space == "home" and self.sheet_kind == "drawer" and hand["y"] < -self.room() * .1:
+                hand["pair"] = None
+                sheet, self.sheet, self.sheet_kind = self.sheet, None, None
+                sheet.slide.to(sheet.away, sheet.destroy, CLOSE)
+                cards.begin(1, AWAY)
+                cards.settle()
             return False
 
-        def moved(g, x, y):
-            if "way" not in hand and max(abs(x), abs(y)) > 12:
-                hand["way"] = "side" if abs(x) > abs(y) else "up"
-                if hand["way"] == "up":
-                    hand["pair"] = self.pull_home()
-            if hand.get("way") == "up" and not hand.get("done"):
-                if abs(y - hand.get("held", 0)) > 6:  # still moving
-                    hand["held"], hand["run"] = y, hand.get("run", 0) + 1
-                    GLib.timeout_add(230, paused, hand["run"])
-                hand["back"] = y - hand.get("y", 0) > 2
-                hand["y"] = y
-                if hand["pair"]:
-                    hand["pair"][0](y)
-            elif hand.get("way") == "side":
-                hand["x"] = x
+        def begin(*_):
+            hand.clear()
+            hand["run"] = run = object()
+            if self.space != "home" and not self.sheet:
+                self.grab(lambda: ready(run))
+                GLib.timeout_add(260, lambda: ready(run) and False)
+            else:
+                hand["ready"] = True
 
-        def ended(*_):
+        def moved(g, x, y):
+            if "way" not in hand:
+                if max(abs(x), abs(y)) <= 12:
+                    return
+                hand["way"] = "side" if abs(x) > abs(y) else "up"
+                free = not self.sheet or self.sheet_kind == "switcher"
+                if free and self.sheet_kind == "switcher" and cards.window:
+                    cards.hold()
+                hand["cards"] = free and (hand["way"] == "side" or self.space != "home" or self.sheet_kind == "switcher") and bool(self.windows)
+                if not hand["cards"] and hand["way"] == "up":
+                    hand["pair"] = self.pull_home()
+                hand["marks"], hand["x"], hand["y"] = [], x, y
+                if hand["cards"] and hand.get("ready"):
+                    start()
+            hand["marks"] = hand["marks"][-6:] + [(g.get_current_event_time() / 1000, x, y)]
+            if abs(y - hand.get("still", 0)) + abs(x - hand.get("stillx", 0)) > 8:
+                hand["still"], hand["stillx"], hand["stops"], hand["held"] = y, x, object(), False
+                GLib.timeout_add(230, paused, hand["stops"])
+            hand["x"], hand["y"] = x, y
+            if "s" in hand and cards.window:
+                follow()
+            elif hand.get("pair"):
+                hand["pair"][0](y)
+
+        def ended(g, *_):
+            if "way" not in hand:
+                return hand.clear()
+            hand["end"] = speed(hand["marks"], g.get_current_event_time() / 1000)
+            if hand.get("pair"):
+                hand["pair"][1](hand["y"] < -40 and hand["end"][1] < 200)
+            elif hand.get("cards"):
+                if "s" in hand and cards.window:
+                    return let_go()
+                if not hand.get("ready"):
+                    return  # a quick flick: it goes on as soon as the picture is there
+            hand.clear()
+
+        def let_go():
+            """What the finger meant."""
             now = dict(hand)
             hand.clear()
-            if now.get("way") == "side" and abs(now["x"]) > 50:
-                self.next_app(1 if now["x"] > 0 else -1)
-            elif now.get("way") == "up" and now.get("pair") and not now.get("done"):
-                now["pair"][1](now["y"] < -40 and not now["back"])
+            (vx, vy), x, y = now["end"], now["x"], now["y"]
+            last = len(cards.cards) - 1
+            if now["way"] == "side":
+                far = 1 if x > cards.step_x() * .2 or vx > 400 and x > 30 else -1 if x < -cards.step_x() * .2 or vx < -400 and x < -30 else 0
+                if now["z"] >= 1:
+                    cards.s += vx * .16 / cards.step_x()
+                    return cards.settle()
+                at = min(last, round(now["s"]) + far)
+                return cards.enter(cards.cards[at]) if 0 <= at else cards.back()
+            if vy > 300:
+                return cards.settle() if now["z"] >= 1 else cards.back()
+            if now["z"] >= 1:
+                return cards.go_home() if y < -50 else cards.settle()
+            if vy < -FLICK and not now.get("held"):
+                return cards.go_home()
+            cards.settle() if cards.z > (.12 if now.get("held") else .3) else cards.back()
         g = Gtk.GestureDrag(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        g.connect("drag-begin", lambda *_: hand.clear())
+        g.connect("drag-begin", begin)
         g.connect("drag-update", moved)
         g.connect("drag-end", ended)
-        g.connect("cancel", ended)
         self.nav.add_controller(g)
-
-    def next_app(self, step):
-        """step 1: the one used before this one. It slides in as a picture; the app itself is there when that stops."""
-        order = sorted(self.windows, key=lambda w: -self.used.get(w["id"], 0))
-        spaces = list(dict.fromkeys(w["ws"] for w in order))
-        if time.time() - self.walk[1] < 6 and set(self.walk[0]) == set(spaces):
-            spaces = self.walk[0]  # the order stays while you go through them
-        at = spaces.index(self.space) if self.space in spaces else -1
-        if self.sheet or not 0 <= at + step < len(spaces):
-            return
-        w = next(w for w in order if w["ws"] == spaces[at + step])
-        self.walk = spaces, time.time()
-        edge = Layer.Edge
-        cover = self.layer(Layer.Layer.TOP, (edge.TOP, edge.BOTTOM, edge.LEFT, edge.RIGHT), -1)
-        shot = self.shots.get(w["id"])
-        inside = Gtk.Picture(paintable=shot, content_fit=Gtk.ContentFit.FILL, can_shrink=True) if shot else box(self.look.app(self.app_of(w).icon, 116), middle=True, center=True)
-        inside.set_hexpand(True)
-        cover.set_child(box(inside, cls="home"))
-        slide = Slide(cover, BAR, NAV)
-        slide.put(0, -step * (self.shape()[0] - 2))
-
-        def there():
-            self.focus(w)
-            self.refresh()
-            GLib.timeout_add(180, lambda: cover.destroy() and False)
-        cover.present()
-        slide.to(0, there, 260)
-
-    def swipe(self, widget, way, act):
-        """Runs act once on a swipe down (way 1) or up (way -1) that starts on widget, even on one of its buttons."""
-        def moved(g, x, y):
-            if y * way > 36 and abs(y) > 1.5 * abs(x) and g.get_current_sequence() != g.done:
-                g.done = g.get_current_sequence()
-                g.set_state(Gtk.EventSequenceState.CLAIMED)  # so the button under the finger isn't pressed too
-                GLib.idle_add(lambda: act() and False)
-        g = Gtk.GestureDrag(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        g.done = None
-        g.connect("drag-begin", lambda g, *_: setattr(g, "done", None))
-        g.connect("drag-update", moved)
-        widget.add_controller(g)
 
     def pull(self, widget, way, begin):
         """A slide that follows the finger, down (way 1) or up (way -1). begin gives (follow, end), or nothing."""
@@ -618,9 +663,7 @@ class Shell(Gtk.Application):
             return lambda y: sheet.slide.put(min(0, y)), end
         if self.space == "home":
             return self.pull_drawer()
-        room = self.room()
-        self.lift_home()
-        return lambda y: self.home.slide.put(max(0, room + y)), lambda ok: self.home.slide.to(0, self.home_landed) if ok else self.home.slide.to(room, self.home_dropped, CLOSE)
+        return None
 
     # ---------- bar and dock ----------
     def build_bar(self):
@@ -673,6 +716,8 @@ class Shell(Gtk.Application):
     # ---------- pages that cover the app: search, all apps, open apps, quick settings ----------
     def show(self, child, kind, cls="", keys=False, away=None):
         """Slides a page in from away, below the screen if not given. A page that replaces another just takes its place."""
+        if self.sheet_kind == "switcher":
+            self.overview.finish(150)
         old, edge = self.sheet, Layer.Edge
         w = self.layer(Layer.Layer.TOP, (edge.TOP, edge.BOTTOM, edge.LEFT, edge.RIGHT), -1)
         Layer.set_keyboard_mode(w, Layer.KeyboardMode.EXCLUSIVE if keys else Layer.KeyboardMode.NONE)
@@ -694,7 +739,9 @@ class Shell(Gtk.Application):
         self.dress()
 
     def close_sheet(self):
-        if self.sheet:
+        if self.sheet_kind == "switcher":
+            self.overview.back()
+        elif self.sheet:
             if self.sheet_kind in ("drawer", "search", "town") and self.typing:
                 self.keys(False)
             if self.sheet_kind == "opening" and not self.queued:
@@ -843,45 +890,6 @@ class Shell(Gtk.Application):
 
     def browse(self, address):
         self.open(OURS[0], address if "://" in address else "https://" + address)
-
-    def switcher(self):
-        """The open apps as cards, the latest first. Up closes one."""
-        w0, h0 = self.shape()
-        wide = int(w0 * (.36 if w0 > h0 else .56))
-        cards = box(gap=22, center=True)
-        for w in sorted(self.windows, key=lambda w: -self.used.get(w["id"], 0)):
-            a = self.app_of(w)
-            go = lambda w=w: (self.close_sheet(), self.home_landed(), self.reveal(w) if self.space == "home" else self.focus(w))
-
-            def beside(w=w):
-                self.focus(w)
-                self.refresh()
-                self.drawer(beside=True)
-
-            def full(w=w):
-                go(w)
-                self.sway.do(f'[con_id={w["id"]}] fullscreen enable')
-            shot = self.shots.get(w["id"])
-            high = int(wide * (h0 - BAR - NAV) / w0)
-            face = Gtk.Picture(paintable=shot, content_fit=Gtk.ContentFit.COVER, can_shrink=True, overflow=Gtk.Overflow.HIDDEN) if shot else box(self.look.app(a.icon, 110), center=True, middle=True)
-            face.set_can_target(False)
-            face.set_size_request(wide if shot else -1, high if shot else -1)
-            shown = button(face, go, "go", tip="Go to " + a.name)
-            shown.set_size_request(wide, high)
-            tool = lambda icon, text, act: button(self.look.line(icon, 21), act, "pl", tip=f"{text} {a.name}")
-            card = box(box(self.look.app(a.icon, 40), label(a.name, "b", cut=True, grow=True), tool("columns-2", "Another app beside", beside), tool("maximize", "Full screen", full),
-                           tool("x", "Close", lambda w=w: self.close(w)), gap=6), shown, vertical=True, gap=10, cls="sw")
-            self.swipe(card, -1, lambda w=w: self.close(w))
-            cards.append(card)
-        if not self.windows:
-            cards.append(label("No open apps", "muted"))
-        page = box(Gtk.ScrolledWindow(child=cards, hexpand=True, vscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True), vertical=True, gap=26)
-        page.set_valign(Gtk.Align.CENTER)
-        if len(self.windows) > 1:
-            every = button("Close all", lambda: [self.close(w) for w in self.windows], "btn quiet")
-            every.set_halign(Gtk.Align.CENTER)
-            page.append(every)
-        self.show(page, "switcher", "dim")
 
     def quick(self):
         self.toggle("quick", self._quick)
@@ -1033,6 +1041,7 @@ class Shell(Gtk.Application):
     def resized(self, *_):
         """The tablet was turned: lay everything out again for the new shape."""
         if self.shape() != self.laid_out:
+            self.overview.finish()
             self.close_sheet()
             self.shots.clear()
             self.build()

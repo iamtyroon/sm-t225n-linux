@@ -2,6 +2,16 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-27: Apps shrink into cards
+
+- `overview.py` replaces the old list of open apps. The app shrinks under the finger into a card, with the older apps to its
+  left, and the same view does going home, switching sideways and closing.
+- sway can only move surfaces, not shrink them, so the cards are drawn: 25 to 30 pictures a second on the tablet, 50 for plain slides.
+  The first try gave 20: GTK copied the whole wallpaper for every step. Drawing it with cairo, and only where it shows, fixed that.
+- `grim` makes a full picture in 0.06 s, but takes 0.3 s with `-s 0.45`. So it is made smaller afterwards.
+- While the view opens, several touches are handled at once. The speed of a flick must come from the touch's own time, not the clock.
+- Tested on the tablet with a simulated touchscreen, upright: flicks, stops, sideways, cards, Back. Not yet with a real finger.
+
 ## 2026-12-27: Cable pop-ups and a new battery
 
 - `cable.py` listens to the kernel's device events and says what a plugged-in cable can do: charger, computer with data, only

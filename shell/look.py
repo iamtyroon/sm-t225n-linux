@@ -297,6 +297,7 @@ button:focus-visible { box-shadow: inset 0 0 0 2px @accent; }
 .btn { min-height: 46px; padding: 0 22px; border-radius: 23px; background: @accent; color: @onaccent; font-weight: 700; }
 .btn:active { background: alpha(@accent, .7); }
 .btn.quiet { background: @card; color: @bright; font-weight: 500; }
+.tools .btn { background: alpha(@bg, .88); }
 .btn.bad { background: @closebg; color: @bright; }
 
 .bar { background: @darker; padding: 0 14px; }
@@ -356,8 +357,6 @@ progressbar progress { background: @accent; }
 scale trough { min-height: 14px; border-radius: 7px; background: @card; }
 scale highlight { background: @accent; border-radius: 7px; }
 scale slider { min-width: 30px; min-height: 30px; border-radius: 15px; background: @bright; margin: -8px; }
-.sw .go { border-radius: 26px; background: @card; }
-.sw picture { border-radius: 26px; }
 .night { background: rgba(255, 110, 10, .2); }
 .pin { font-size: 34px; letter-spacing: 6px; }
 .key { min-width: 104px; min-height: 88px; border-radius: 44px; background: @card; }

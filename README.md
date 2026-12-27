@@ -20,7 +20,7 @@ Android replaced by postmarketOS with a light touch interface of our own, on a t
 | Draw | Rnote |
 | Your computer's coding threads | T3 Code's web app |
 
-- Phone gestures: swipe up for Home, hold for the open apps, along the bottom edge for the next app, in from a side for Back
+- Phone gestures: the app shrinks into a card under your finger. Flick up for Home, stop for the open apps, along the bottom edge for the app beside it, in from a side for Back
 - Home pages with widgets (clock, calendar, weather, music, manga, drawing, websites, memory, battery), and a dock of recent apps
 - An App Store with the phone-friendly part of Flathub, about 430 apps built for this processor
 - App icons from four real icon packs, matched to each theme and drawn in its colors
@@ -29,6 +29,8 @@ Android replaced by postmarketOS with a light touch interface of our own, on a t
 - On-screen keyboard, PIN lock, night light, screenshots, idle clock
 - The display powers off and the tablet sleeps when the screen is off
 - Updates over Wi-Fi
+
+![Open apps](docs/images/recents.jpg)
 
 ![Quick settings](docs/images/quick-settings.jpg)
 
