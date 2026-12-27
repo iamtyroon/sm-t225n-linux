@@ -12,8 +12,9 @@ Newest first. Record failures too; they save the next person time.
 - A wrong Wi-Fi password is reported after 9 seconds. `nmcli` would ask again and again for 40.
 - The list first sorted itself by signal all the time, and a simulated tap landed on another network than the one aimed at. Rows
   now stay where they are, and a network without a password needs a second tap.
-- Tested on the tablet: lists, wrong password, hotspot on and off, seen by a PC at 94 %. Not tested: a device using the hotspot,
-  the hotspot together with Wi-Fi, pairing with a real Bluetooth device.
+- Tested on the tablet: lists, wrong password, hotspot on and off, seen by a PC at 94 %, also while the tablet itself is on Wi-Fi.
+  Not tested: another device using the hotspot's internet, pairing with a real Bluetooth device.
+- Suwayomi on Java 25 works online: 1,834 extensions listed, one installed in 3 s, a search, chapters, and pages in about 1 s each.
 
 ## 2026-12-27: Apps open faster
 
@@ -41,7 +42,7 @@ Seconds until the window is there, first start after login and later ones:
 - Found on the way: Settings closed when "Displays" was opened, since the first version. A settings schema was missing.
   All its pages open now.
 - The idle clock came on during one measurement and made every app look ready at once. Pause `swayidle` before measuring.
-- Not tested: building the package with these libraries, and Suwayomi on Java 25 with extensions from the internet (the tablet was offline).
+- Not tested: building the package with these libraries.
 
 ## 2026-12-27: The graphics chip draws
 
