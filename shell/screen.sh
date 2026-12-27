@@ -7,7 +7,17 @@ tell() { [ -p /run/gta7lite-screen ] && echo "$1" 1<>/run/gta7lite-screen; } # <
 woke="$XDG_RUNTIME_DIR/screen-woke" key="$XDG_RUNTIME_DIR/power-key"
 light() { brightnessctl -q -c backlight "$@"; }
 on() {
-  [ "$(brightnessctl -c backlight get)" -gt 0 ] || { date +%s >"$woke"; tell on; sleep .3; light -r; }
+  if [ "$(brightnessctl -c backlight get)" -eq 0 ]; then
+    date +%s >"$woke"
+    tell on
+    pkill -f '^python3 .*idle-clock.py' # you wake it to use it
+    n=0
+    while [ -e /run/gta7lite-screen.off ] && [ $n -lt 100 ]; do sleep .02; n=$((n + 1)); done
+    # The panel forgot its picture, and sway only sends one when something changes: up to a minute of light on a black screen.
+    swaymsg 'output * power on'
+    sleep .05 # three pictures long
+    light -r
+  fi
   swaymsg 'input type:touch events enabled'
 }
 off() { [ "$(brightnessctl -c backlight get)" -eq 0 ] || { light -s set 0; tell off; }; }

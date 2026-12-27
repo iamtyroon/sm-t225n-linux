@@ -4,11 +4,12 @@
 # A minute later the tablet sleeps, and only the Power button wakes it. Wi-Fi is off meanwhile, because the chip wakes the
 # tablet three times a second. It stays awake while charging, playing sound, downloading, updating or used over SSH.
 PIPE=/run/gta7lite-screen
+DARK=$PIPE.off # is there while the panel is off; screen.sh waits for it to go
 LIGHT=$(echo /sys/class/backlight/*/brightness)
 SENSOR=/sys/class/sensor/m_acc_misc
 GRACE=60 BUSY=300000 # seconds, and bytes received in 20 seconds
 
-rm -f $PIPE; mkfifo -m 660 $PIPE; chgrp video $PIPE
+rm -f $PIPE $DARK; mkfifo -m 660 $PIPE; chgrp video $PIPE
 exec 3<>$PIPE
 wifi='' word=''
 
@@ -37,8 +38,8 @@ wifi_back() { [ -z "$wifi" ] || nmcli radio wifi on; wifi=''; }
 while :; do
   [ -n "$word" ] || heard 86400 || continue
   case $word in
-    off) echo 0 >$SENSOR/accactive; echo 4 >/sys/class/graphics/fb0/blank; word=''; rest ;;
-    on) echo 0 >/sys/class/graphics/fb0/blank
+    off) : >$DARK; echo 0 >$SENSOR/accactive; echo 4 >/sys/class/graphics/fb0/blank; word=''; rest ;;
+    on) echo 0 >/sys/class/graphics/fb0/blank; rm -f $DARK
       light=$(cat "$LIGHT"); [ "$light" = 0 ] || echo "$light" >"$LIGHT" # one set while the panel was off got lost
       echo 0,0,1000000000,3600000000000 >$SENSOR/accbatch; echo 1 >$SENSOR/accactive; word=''; wifi_back ;;
   esac

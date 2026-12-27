@@ -4,7 +4,7 @@
 // Built without a C library of its own, so the same file works in Alpine (musl) and in Flatpak apps (glibc). Nothing here may
 // depend on the size of their types: hence the simple locks, and the roomy attribute below.
 // It also keeps the memory of big temporary pictures for the next one: getting 4 MB from the kernel takes 6 ms every time.
-// And it makes GTK redraw only what changed, see the end.
+// And it makes GTK redraw only what changed, and the browser copy what only moved; see the end.
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -326,3 +326,50 @@ void cairo_region_destroy(region *r) {
     fetched = NULL;
   real_destroy(r);
 }
+
+// The browser cuts a page into tiles. Moving one should be a copy, but Skia does that only for a tile that starts in the corner of its
+// picture, and these have an edge of one pixel around them. All others go through its general way, which works out for every pixel where
+// it comes from: 20 ms for a screen, and this is what made scrolling stutter. Skia has a switch for this (SK_DRAWBITMAPRECT_FAST_OFFSET
+// in SkBitmapDevice::drawImageRect), but Alpine's Qt is built without it, and building that takes a day.
+// So the question "does it start in the corner?" is replaced in memory by "does it lie on whole pixels?", as the switch does. Only if
+// exactly the known code is there: another version of the browser is left alone and is slow again. Then look for these 16 words in it.
+static void whole_tiles(void) {
+  enum { AT = 0x832888, PAGE = 4096 }; // qt6-qtwebengine 6.140.0-r7
+  static const uint32_t corner[16] = {0xbd4093fe, 0x1e2023c8, 0x54001a41, 0xbd4097fd, 0x1e2023a8, 0x540019e1, 0xbd4143fc, 0xbd409bfb,
+                                      0x5e21db9c, 0x1e3b2380, 0x54001941, 0xbd4147fa, 0xbd409ff9, 0x5e21db5a, 0x1e392340, 0x540018a1};
+  static const uint32_t whole[8] = {
+      0x3dc027fe, // ldr q30, [sp, #0x90]   the part of the picture that is wanted: left, top, right, bottom
+      0x3dc057fd, // ldr q29, [sp, #0x150]  the same in whole pixels
+      0x4e21dbbd, // scvtf v29.4s, v29.4s
+      0x4e3de7de, // fcmeq v30.4s, v30.4s, v29.4s
+      0x6eb1abde, // uminv s30, v30.4s
+      0x1e2603c0, // fmov w0, s30
+      0x340019c0, // cbz w0, the general way
+      0x14000009, // b the copy
+  };
+  void *browser = dlopen("libQt6WebEngineCore.so.6", RTLD_NOW | RTLD_NOLOAD);
+  Dl_info where;
+  if (!browser || !dladdr(dlsym(browser, "_Z17qWebEngineVersionv"), &where))
+    return;
+  const char *code = (char *)where.dli_fbase + AT, *page = code - (uintptr_t)code % PAGE;
+  struct { // the library may be shorter than expected, so ask the kernel instead of reading beyond its end
+    const void *at;
+    size_t size;
+  } from = {code, sizeof corner}, to;
+  uint32_t there[16];
+  to.at = there, to.size = sizeof there;
+  if (syscall(SYS_process_vm_readv, getpid(), &to, 1, &from, 1, 0) != sizeof there)
+    return;
+  for (int i = 0; i < 16; i++)
+    if (there[i] != corner[i])
+      return;
+  if (mprotect((void *)page, PAGE, PROT_READ | PROT_WRITE)) // no other thread runs yet
+    return;
+  for (int i = 0; i < 8; i++)
+    ((volatile uint32_t *)code)[i] = whole[i];
+#ifdef __aarch64__ // the processor may still hold the old words; the ready-made function for this is in a library we don't have
+  __asm__ volatile("dc cvau, %0\n dc cvau, %1\n dsb ish\n ic ivau, %0\n ic ivau, %1\n dsb ish\n isb" ::"r"(code), "r"(code + sizeof whole - 4));
+#endif
+  mprotect((void *)page, PAGE, PROT_READ | PROT_EXEC);
+}
+__attribute__((constructor)) static void begin(void) { whole_tiles(); }

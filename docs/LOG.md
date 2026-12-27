@@ -2,6 +2,31 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-27: Smooth scrolling in the browser, and waking at once
+
+- After the Power button the light came on, but the screen stayed black for up to a minute. The panel forgets its picture when it is off,
+  and sway sends one only when something changes, which was usually the idle clock at the next full minute. `screen.sh` now waits until the
+  panel is on (`/run/gta7lite-screen.off` goes away), asks sway for a picture, and then turns on the light: 0.4 s after the button,
+  0.5 s after a deep sleep. It also closes the idle clock. Tested by calling the script and with a timer that wakes the tablet, not yet
+  with the button itself.
+- Flicks on real pages, on the screen:
+
+| | Before | Now |
+|---|---|---|
+| Wikipedia, long article: pictures a second / late / longest pause | 38 / 31 % / 98 ms | 54 / 13 % / 33 ms |
+| The Verge | 44 / 24 % / 98 ms | 47 / 29 % / 49 ms |
+| Scrolled by a script: pictures a second / work for each | 38 / 24 ms | 54 / 8 ms |
+
+- Half of the work was Skia looking up every pixel of tiles that only had to be copied. It copies a tile only if that starts in the corner
+  of its picture, and the browser's have an edge of one pixel. There is a switch for it, off in Alpine's build. `all-cores.c` changes
+  that one comparison in memory, if it finds exactly the known code. Six pictures of pages, one of them zoomed: identical.
+  **After an update of `qt6-qtwebengine` it does nothing until the place is looked up again.** How: `perf record --call-graph fp` on the thread
+  `VizCompositorTh`, then the function that calls the slow loop.
+- No use: more processor speed, `--force-color-profile=srgb`, `--disable-smooth-scrolling`, other tile sizes.
+- Went wrong: a cut-off test kept flicking on the home screen, opened the search and typed "t" there. Its numbers looked like
+  a browser with long pauses. The test now asks the page whether it moved. And `/proc/android_touch/SMWP` never ends, don't `cat` it.
+- Not tested: a real finger, pages with video.
+
 ## 2026-12-27: Touch answers sooner
 
 From the finger landing to the first picture that follows it, in milliseconds, with a simulated finger at 120 reports a second:
