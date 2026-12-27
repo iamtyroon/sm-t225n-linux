@@ -2,6 +2,11 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-27: The graphics chip draws
+
+- Samsung's PowerVR driver runs in this Linux, and a normal Linux program drew with the chip. See [gpu/](../gpu/README.md).
+- Not in use: through virgl it is slower than the processor's eight cores, and the interface is at the screen's limit already.
+
 ## 2026-12-27: 60 frames a second
 
 - Everything here is drawn by pixman (sway, and GTK through cairo), and pixman uses one core of eight. `all-cores.c` is loaded

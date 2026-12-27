@@ -51,7 +51,7 @@ Android replaced by postmarketOS with a light touch interface of our own, on a t
 | Battery percentage | Estimated from the voltage; the driver only says -1 |
 | Sleep | Works, and the Power button wakes it. Battery life is not measured |
 | Video | Right speed, but only about 17 to 22 frames a second at 480p |
-| Graphics chip | Not used. Everything is drawn by the processor |
+| Graphics chip | Works in an [experiment](gpu/README.md), not used: the processor already reaches 60 frames a second |
 | Riff login and playback, T3 sign-in | Not tried on the tablet |
 | Cameras, GPS, calls, mobile data | Not planned |
 
