@@ -4,6 +4,7 @@
 // Built without a C library of its own, so the same file works in Alpine (musl) and in Flatpak apps (glibc). Nothing here may
 // depend on the size of their types: hence the simple locks, and the roomy attribute below.
 // It also keeps the memory of big temporary pictures for the next one: getting 4 MB from the kernel takes 6 ms every time.
+// And it makes GTK redraw only what changed, see the end.
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -272,4 +273,56 @@ image *pixman_image_create_bits(int format, int w, int h, uint32_t *bits, int st
     }
   }
   return real_create(format, w, h, bits, stride);
+}
+
+// GTK draws into two pictures in turn, and notes for each what changed while the other was in use. But it notes all it redrew, which
+// includes the notes of the other one. So once everything was drawn, everything is drawn again each time, even for a pressed button:
+// 50 ms here, in which the finger waits. (gdkcairocontext-wayland.c, begin_frame, in 4.24 and later. Elsewhere it goes unseen:
+// with a graphics chip the compositor gives the picture back at once, and GTK needs only one.)
+// So: when GTK adds a picture's notes to what changed now, remember what changed, and note only that.
+// This needs font hinting off (session.sh): it makes letters a pixel taller than GTK and cairo think, and bits of old text stay.
+typedef void region;
+static __thread region *fetched, *redrawn, *changed; // the notes GTK looked at last; what it redraws now, and why
+static void *(*real_data)(void *, const void *);
+static int (*real_union)(region *, const region *);
+static region *(*real_copy)(const region *);
+static void (*real_destroy)(region *);
+
+static void find_cairo(void) {
+  if (real_destroy)
+    return;
+  void *cairo = dlopen("libcairo.so.2", RTLD_NOW | RTLD_NOLOAD);
+  real_data = (void *(*)(void *, const void *))dlsym(cairo, "cairo_surface_get_user_data");
+  real_union = (int (*)(region *, const region *))dlsym(cairo, "cairo_region_union");
+  real_copy = (region * (*)(const region *)) dlsym(cairo, "cairo_region_copy");
+  real_destroy = (void (*)(region *))dlsym(cairo, "cairo_region_destroy");
+}
+
+void *cairo_surface_get_user_data(void *surface, const void *key) {
+  find_cairo();
+  return fetched = real_data(surface, key);
+}
+
+int cairo_region_union(region *to, const region *with) {
+  find_cairo();
+  if (with && with == fetched && to != with) {
+    real_destroy(changed); // nothing, or left from a frame that wasn't finished
+    changed = real_copy(to), redrawn = to;
+  } else if (changed && with == redrawn && to == fetched)
+    with = changed;
+  return real_union(to, with);
+}
+
+region *cairo_region_copy(const region *of) { // GTK's first note for a picture
+  find_cairo();
+  return real_copy(changed && of == redrawn && !fetched ? changed : of);
+}
+
+void cairo_region_destroy(region *r) {
+  find_cairo();
+  if (r && r == redrawn)
+    real_destroy(changed), changed = redrawn = NULL;
+  if (r == fetched)
+    fetched = NULL;
+  real_destroy(r);
 }

@@ -1,5 +1,14 @@
-"""Three small helpers, so the screens read like a layout."""
+"""Small helpers, so the screens read like a layout."""
 from gi.repository import Gtk, Pango
+
+
+class Canvas(Gtk.Widget):
+    def __init__(self, draw):
+        super().__init__(hexpand=True, vexpand=True)
+        self.draw = draw
+
+    def do_snapshot(self, snapshot):
+        self.draw(snapshot, self.get_width(), self.get_height())
 
 
 def box(*kids, vertical=False, gap=0, cls="", center=False, middle=False, grow=False):

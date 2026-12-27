@@ -107,15 +107,15 @@ def _pss(pid):
 def memory(pids):
     """(MB used, MB total, {pid: MB of that app with everything it started})."""
     parent, uid = {}, os.getuid()
-    for d in Path("/proc").iterdir():
+    fake = os.environ.get("SHELL_TOTAL_MB")  # the PC preview counts its own programs against the tablet's memory
+    for d in Path("/proc").iterdir() if pids or fake else ():  # slow, so only when somebody wants to know
         if d.name.isdigit():
             try:
                 if d.stat().st_uid == uid:
                     parent[int(d.name)] = int((d / "stat").read_text().rsplit(")", 1)[1].split()[1])
             except (OSError, IndexError):
                 continue
-    fake = os.environ.get("SHELL_TOTAL_MB")  # the PC preview counts its own programs against the tablet's memory
-    size = {p: _pss(p) for p in parent} if pids or fake else {}  # slow, so only when somebody wants to know
+    size = {p: _pss(p) for p in parent}
     apps = dict.fromkeys(pids, 0)
     for p in size:
         owner = p

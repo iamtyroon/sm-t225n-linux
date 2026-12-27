@@ -1,8 +1,19 @@
 """Slides whole surfaces. sway only moves a picture it already has, which it does 60 times a second here;
 redrawing the picture for every step manages 12 to 22. Nothing runs, and no memory is kept, between slides."""
+import ctypes
 from gi.repository import GLib, Gtk, Gtk4LayerShell as Layer
 
 OPEN, CLOSE = 240, 170  # milliseconds
+COMMIT = 6  # wl_surface.commit
+_gtk, _wayland = ctypes.CDLL("libgtk-4.so.1"), ctypes.CDLL("libwayland-client.so.0")
+_gtk.gdk_wayland_surface_get_wl_surface.restype = ctypes.c_void_p
+
+
+def send(window):
+    """Tells sway the new place now. GTK would do it with its next picture, up to 16 ms later."""
+    if window.get_mapped():
+        surface = _gtk.gdk_wayland_surface_get_wl_surface(ctypes.c_void_p(hash(window.get_surface())))  # hash: its address
+        _wayland.wl_proxy_marshal(ctypes.c_void_p(surface), COMMIT)
 
 
 class Slide:
@@ -14,6 +25,10 @@ class Slide:
         """y pixels below and x to the right of its place. Also takes over from a slide that is still going."""
         self.run += 1
         self._move(x, y)
+        slide = self
+        while slide:
+            send(slide.window)
+            slide = slide.friend and slide.friend[0]
 
     def _move(self, x, y):
         self.x, self.y = round(x), round(y)

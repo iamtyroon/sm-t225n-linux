@@ -2,6 +2,34 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-27: Touch answers sooner
+
+From the finger landing to the first picture that follows it, in milliseconds, with a simulated finger at 120 reports a second:
+
+| | Before | Now |
+|---|---|---|
+| Swiping between home pages | 81 to 90 | 27 to 36 |
+| All apps, first time / later | 339 / 112 | 142 / 112 |
+| Quick settings | 250 to 356 | 168 to 179 |
+
+- Some touches did nothing at all. Turned, the outermost row of the panel lies just outside the screen, and that is where every swipe
+  from the bottom begins. sway found nothing there and made a mouse click of it. If a second finger or a palm came down meanwhile, the
+  click never ended, and that surface ignored every touch from then on. `calibration_matrix` in `tablet.conf` moves that row in by a pixel
+  (0.8 pixel was not enough: libinput rounds down). `scripts/test-touch-edge.py` failed every time before, and passes now.
+- GTK redrew the whole page for every pressed button: 50 ms, in which the finger waited. A mistake in its notes on two pictures
+  that take turns; it only shows without a graphics chip, and is in the newest GTK too. `all-cores.c` corrects it, for all GTK apps.
+- Drawing less showed another one: letters are up to a pixel taller than GTK and cairo think, because of font hinting, so bits of old
+  text stayed. Hinting is off now (`settings.ini`, written by `session.sh`); GTK ignores the GNOME setting here.
+- The wallpaper was a GTK texture, and GTK converted all of it for every small redraw: 20 ms. It is drawn with cairo now, and the
+  cards use the same picture instead of a copy of 4 MB.
+- A sliding page tells sway its place at once instead of with GTK's next picture: up to 16 ms.
+- Quick settings read every process to count memory it didn't show, and asked Wi-Fi, Bluetooth and sound one after the other.
+- No use: a faster processor while touching. The first comparison said half the time, but the kernel had undone the setting within
+  0.3 seconds. With one that holds (`perfserv_freq`): 34 instead of 40 ms for scrolling, nothing for swipes. Not kept.
+- Wrong guesses: Python's garbage collector (it never ran), and text shadows.
+- `scripts/test-redraws.py` compares 20 random changes with full redraws. Its own "full" redraw had the same mistake at first.
+- Not tested: a real finger, the panel's own delay, the browser, building the package.
+
 ## 2026-12-27: Sound that went silent
 
 - No sound in the browser, though PulseAudio played it, nothing was muted and the amplifiers were on. Switching the speaker

@@ -7,7 +7,7 @@ import cairo, math, time
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo, Gtk4LayerShell as Layer
 
 from look import paint
-from widgets import box, button, label
+from widgets import Canvas, box, button, label
 
 GAP, ROUND = 26, 26
 FLICK = 600  # pixels a second: faster is a flick
@@ -30,45 +30,19 @@ def picture(raw):
     return surface
 
 
-def surface_of(texture):
-    """The same picture for cairo to draw with."""
-    get = Gdk.TextureDownloader.new(texture)
-    data, stride = get.download_bytes()
-    return cairo.ImageSurface.create_for_data(bytearray(data.get_data()), cairo.FORMAT_RGB24, texture.get_width(), texture.get_height(), stride)
-
-
 class Card:
     def __init__(self, w, app, at):
         self.w, self.app, self.at, self.up, self.gone = w, app, at, 0, False  # up: how far it is pushed up
 
 
-class Canvas(Gtk.Widget):
-    def __init__(self, draw):
-        super().__init__(hexpand=True, vexpand=True)
-        self.draw = draw
-
-    def do_snapshot(self, snapshot):
-        self.draw(snapshot, self.get_width(), self.get_height())
-
-
 class Overview:
     def __init__(self, shell, bar, nav):
         self.shell, self.bar, self.nav = shell, bar, nav
-        self.window, self.cards, self.wall = None, [], None
+        self.window, self.cards = None, []
 
-    def prepare(self):
-        """Gets the wallpaper ready while the picture of the app is being taken. That is 40 ms less to wait for."""
-        walls = self.shell.home.walls
-        if not self.wall and walls and walls[0]:
-            self.wall = surface_of(walls[0])
-            GLib.timeout_add_seconds(5, self.unprepare, self.wall)
-
-    def unprepare(self, wall):
-        if self.window:
-            return True
-        if self.wall is wall:
-            self.wall = None  # 4 MB
-        return False
+    @property
+    def wall(self):
+        return self.shell.home.walls[0]
 
     # ---------- open and close ----------
     def begin(self, z, s=None):
@@ -81,8 +55,6 @@ class Overview:
         self.see_through = self.home and z == 0  # home stays visible below the app that slides in
         self.cards = [Card(w, shell.app_of(w), i) for i, w in enumerate(self.order())]
         self.s = self.place() if s is None else s
-        if not self.see_through:
-            self.prepare()
         self.canvas = Canvas(self.draw)
         self.tools = box(gap=10, center=True, cls="tools")
         self.tools.set_valign(Gtk.Align.END)
@@ -161,7 +133,6 @@ class Overview:
     def settle(self):
         """Stays open as cards."""
         self.see_through = False
-        self.prepare()
         if not self.cards:
             return self.draw_soon()
         self.to(dict(z=1, s=min(max(0, round(self.s)), len(self.cards) - 1)), self.rest, 230)

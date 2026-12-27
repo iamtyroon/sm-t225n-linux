@@ -2,7 +2,7 @@
 maintainer="iamtyroon <105237183+iamtyroon@users.noreply.github.com>"
 pkgname=postmarketos-ui-tablet
 pkgver=1
-pkgrel=8
+pkgrel=9
 pkgdesc="Light tablet interface on sway"
 url="https://github.com/iamtyroon/sm-t225n-linux"
 arch="aarch64"

@@ -24,6 +24,11 @@ printf '[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.Secret=gnome-keyri
 # The keyboard comes up by itself when you type on the tablet. A PC has real keys, so there it waits for its button.
 gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled "$([ -n "${PREVIEW:-}" ] && echo false || echo true)"
 gsettings set com.github.flxzt.rnote touch-drawing true # no pen sensor here: a pen counts as a finger
+# No title bar buttons: the shell has its own Close button. And letters exactly as large as GTK thinks. Hinted ones are a pixel
+# taller, and that pixel stays behind when the text changes, see all-cores.c. (GTK doesn't look at the GNOME setting here.)
+mkdir -p "$HOME/.config/gtk-4.0"
+printf '[Settings]\ngtk-decoration-layout=:\ngtk-font-rendering=manual\ngtk-hint-font-metrics=false\ngtk-xft-hinting=0\ngtk-xft-hintstyle=hintnone\n' \
+  >"$HOME/.config/gtk-4.0/settings.ini"
 gsettings set org.gnome.desktop.wm.preferences button-layout : # the shell has its own Close button
 # Komikku lists almost no sources until a language is chosen. Only until one is: its menu has the others.
 grep -qs servers-languages "$HOME/.var/app/info.febvre.Komikku/config/glib-2.0/settings/keyfile" ||

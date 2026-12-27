@@ -1,14 +1,15 @@
 """The home screen: pages with apps and widgets. Each page is a surface of its own, so swiping between them only moves pictures.
 What is on the pages is kept in tablet-home.json; where exactly is worked out again for every shape of the screen."""
 import calendar, json, threading, time, urllib.request
+from functools import partial
 from pathlib import Path
 import cairo
-from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Graphene, Gtk
 
 import data, themes, weather
 from look import cover, shade
 from motion import Slide
-from widgets import box, button, clear, label
+from widgets import Canvas, box, button, clear, label
 
 SITES = [("Wikipedia", "wikipedia.org", "bright"), ("YouTube", "youtube.com", "red"), ("Reddit", "reddit.com", "orange"),
          ("GitHub", "github.com", "magenta"), ("Maps", "openstreetmap.org", "green"), ("News", "bbc.com/news", "yellow")]
@@ -102,9 +103,15 @@ class Home:
         dark = self.shell.look.colors["darker"]
         return [pix and shade(p, w, h, dark) for p in (pix, pix and pix.flip(True))]
 
+    @staticmethod
+    def paper(wall, snapshot, w, h):
+        if wall:
+            cr = snapshot.append_cairo(Graphene.Rect().init(0, 0, w, h))
+            cr.set_source_surface(wall, 0, 0)
+            cr.paint()
+
     def draw_page(self, n, stored, spots, w, h):
-        wall = Gtk.Picture(content_fit=Gtk.ContentFit.COVER, can_shrink=True)
-        wall.set_paintable(self.walls[n % 2])
+        wall = Canvas(partial(self.paper, self.walls[n % 2]))
         field = Gtk.Fixed()
         cw, ch = self.cell
         for item, c, r, wide, high in spots:

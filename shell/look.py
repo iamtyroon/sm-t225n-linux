@@ -54,7 +54,6 @@ class Look:
         groups = dict(Window=(k["dark"], k["darker"]), View=(k["bg"], k["card"]), Button=(k["card"], k["hair"]), Header=(k["darker"], k["dark"]), Tooltip=(k["card"], k["hair"]), Complementary=(k["darker"], k["dark"]))
         gtk = Path(GLib.get_user_config_dir()) / "gtk-4.0"
         gtk.mkdir(parents=True, exist_ok=True)
-        (gtk / "settings.ini").write_text("[Settings]\ngtk-decoration-layout=:\n")  # the shell has its own Close button
         (gtk / "gtk.css").write_text(":root {" + "".join(f"--{n}: {v};" for n, v in {
             "accent-bg-color": k["accent"], "accent-fg-color": k["onaccent"], "accent-color": k["accent"], "window-bg-color": k["bg"], "window-fg-color": k["bright"],
             "view-bg-color": k["dark"], "view-fg-color": k["bright"], "headerbar-bg-color": k["dark"], "headerbar-fg-color": k["bright"], "sidebar-bg-color": k["darker"],
@@ -237,8 +236,7 @@ def shade(pix, w, h, dark, flip=False):
         fall.add_color_stop_rgba(at, *(v / 255 for v in rgb(dark)), a)
     cr.set_source(fall)
     cr.paint()
-    surface.flush()
-    return Gdk.MemoryTexture.new(w, h, Gdk.MemoryFormat.B8G8R8X8, GLib.Bytes.new(bytes(surface.get_data())), surface.get_stride())
+    return surface  # not a texture: GTK would convert all of it for every button that is pressed on top of it, which takes 20 ms
 
 
 def thumbnail(theme, pix, w, h):

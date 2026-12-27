@@ -5,6 +5,7 @@ Runs inside sway, which places the windows. Each app gets its own workspace; "ho
 Gestures: up from the bottom edge shrinks the app into a card. A flick is Home, a slower one or a stop shows the open apps
 (overview.py). Along the bottom edge: the previous or next app. In from the left or right edge: Back. Down from the top: quick settings."""
 import ctypes, json, os, signal, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ctypes.CDLL("libgtk4-layer-shell.so.0")  # must load before GTK
@@ -61,6 +62,7 @@ class Shell(Gtk.Application):
         self.space, self.windows, self.known, self.beside = "home", [], set(), False
         self.sheet = self.sheet_kind = None
         self.radios = Radios(self)
+        self.askers, self.answers = ThreadPoolExecutor(6), (0, [])
         self.queued = 0
         self.closing = {}  # windows asked to close, and when
         self.used, self.shots, self.shooting = {}, {}, 0  # by window: when it was last in front, and a picture of it
@@ -167,10 +169,11 @@ class Shell(Gtk.Application):
         self.nav.set_child(box(Gtk.CenterBox(center_widget=pill, hexpand=True), cls="nav"))
         self.unfull_text = label("Exit full screen")
         self.unfull.set_child(button(box(self.look.line("minimize", 18), self.unfull_text, gap=8), lambda: self.sway.do("fullscreen disable"), "btn quiet", tip="Exit full screen"))
+        icons = [a.icon for a in self.apps]  # drawn one by one while nothing else happens, or all apps would open late the first time
+        GLib.idle_add(lambda: bool(icons) and bool(self.look.app(icons.pop(), 72)))
 
     def restyle(self):
         self.look.use()
-        self.overview.wall = None
         self.close_sheet()
         self.build()
         self.draw_bar()
@@ -549,7 +552,6 @@ class Shell(Gtk.Application):
             hand["run"] = run = object()
             if self.space != "home" and not self.sheet:
                 self.grab(lambda: ready(run))
-                GLib.idle_add(lambda: cards.prepare() and False)
                 GLib.timeout_add(260, lambda: ready(run) and False)
             else:
                 hand["ready"] = True
@@ -617,7 +619,7 @@ class Shell(Gtk.Application):
         g.connect("drag-end", ended)
         self.nav.add_controller(g)
 
-    def pull(self, widget, way, begin):
+    def pull(self, widget, way, begin, touched=lambda: None):
         """A slide that follows the finger, down (way 1) or up (way -1). begin gives (follow, end), or nothing."""
         hand = {}
 
@@ -636,7 +638,7 @@ class Shell(Gtk.Application):
                 hand["end"](hand["y"] * way > 50 and not hand["turned"])
             hand.clear()
         g = Gtk.GestureDrag(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        g.connect("drag-begin", lambda *_: hand.clear())
+        g.connect("drag-begin", lambda *_: (hand.clear(), touched()))
         g.connect("drag-update", moved)
         g.connect("drag-end", ended)
         g.connect("cancel", ended)
@@ -678,7 +680,7 @@ class Shell(Gtk.Application):
         self.b_keys = button(self.look.line("keyboard", 20), self.keyboard, tip="Show or hide the keyboard")
         bar.set_end_widget(box(self.b_keys, button(self.status, self.quick, tip="Quick settings")))
         self.bar.set_child(bar)
-        self.pull(bar, 1, self.pull_quick)
+        self.pull(bar, 1, self.pull_quick, self.ask)
 
     def draw_bar(self):
         now = time.localtime()
@@ -899,9 +901,16 @@ class Shell(Gtk.Application):
     def quick(self):
         self.toggle("quick", self._quick)
 
+    def ask(self):
+        """What quick settings shows, asked all at once and as soon as a finger is on the bar. One by one it kept the finger waiting."""
+        self.answers = time.time(), [self.askers.submit(*q) for q in ((data.wifi_on,), (data.bluetooth_on,), (data.connection, WIFI), (data.connection, SHARE), (data.volume,), (data.brightness,))]
+
     def _quick(self):
+        if time.time() - self.answers[0] > 1:  # not from the touch that opens it now
+            self.ask()
+        wifi, blue, network, shared, *levels = [a.result() for a in self.answers[1]]
+        self.answers = 0, []
         item = lambda icon, text, act, on=False: button(box(self.look.line(icon, 22, "onaccent" if on else "bright"), label(text, cut=True), gap=14), act, "qs on" if on else "qs", tip=text)
-        wifi, blue = data.wifi_on(), data.bluetooth_on()
         by_key = {a.key: a for a in OURS}
 
         def radio(icon, text, now, turn, more):
@@ -914,8 +923,8 @@ class Shell(Gtk.Application):
         items = [item("clock", "Idle clock", self.idle), item("palette", "Themes", lambda: self.open(by_key["themes"])),
                  item("moon", "Night light", self.night_light, bool(self.night)), item("camera", "Screenshot", self.screenshot), item("settings", "Settings", lambda: self.open(by_key["settings"]))]
         if not os.environ.get("PREVIEW"):  # these would change the PC
-            shared = data.connection(SHARE) is not None
-            items = [radio("wifi" if wifi else "wifi-off", wifi and data.connection(WIFI) or "Wi-Fi", wifi, lambda: self.switch(f"nmcli radio wifi {'off' if wifi else 'on'}"), self.radios.wifi),
+            shared = shared is not None
+            items = [radio("wifi" if wifi else "wifi-off", wifi and network or "Wi-Fi", wifi, lambda: self.switch(f"nmcli radio wifi {'off' if wifi else 'on'}"), self.radios.wifi),
                      radio("bluetooth", "Bluetooth", blue, lambda: self.switch(f"bluetoothctl power {'off' if blue else 'on'}"), self.radios.bluetooth),
                      radio("radio-tower", "Hotspot", shared, self.radios.hotspot, self.radios.hotspot), item("rotate-cw", "Auto-rotate", self.auto_turn, self.turns_itself()), *items,
                      item("smartphone", "Turn", self.turn), item("timer", self.screen_off_text(), self.screen_off), item("lock", "Lock" if self.has_pin() else "Set a PIN", self.lock)]
@@ -923,7 +932,7 @@ class Shell(Gtk.Application):
         for i, w in enumerate(items):
             grid.attach(w, i % 3, i // 3, 1, 1)
         used, total, _ = data.memory([])
-        page = box(label(time.strftime("%A, %B ") + str(time.localtime().tm_mday), "big"), *self.playing(), *self.sliders(), grid, label(f"Memory: {used / 1024:.1f} of {total / 1024:.1f} GB used", "muted"), label("Cable: " + ("none" if self.cable.now is None else cable.ABOUT[self.cable.now][0]), "muted"), *([button("Change or remove the PIN", lambda: self.run_lock("lock.py", "set"), "btn quiet")] if self.has_pin() else []), vertical=True, gap=16)
+        page = box(label(time.strftime("%A, %B ") + str(time.localtime().tm_mday), "big"), *self.playing(), *self.sliders(*levels), grid, label(f"Memory: {used / 1024:.1f} of {total / 1024:.1f} GB used", "muted"), label("Cable: " + ("none" if self.cable.now is None else cable.ABOUT[self.cable.now][0]), "muted"), *([button("Change or remove the PIN", lambda: self.run_lock("lock.py", "set"), "btn quiet")] if self.has_pin() else []), vertical=True, gap=16)
         self.panel(page)
         sheet = self.sheet
         self.pull(sheet, -1, lambda: (lambda y: sheet.slide.put(min(0, y)), lambda ok: self.sheet is sheet and (self.close_sheet() if ok else sheet.slide.to(0))))
@@ -1023,10 +1032,10 @@ class Shell(Gtk.Application):
         return [box(box(label(song["title"], "b", cut=True), label(song["artist"], "muted", cut=True), vertical=True, gap=2, grow=True), key("skip-back", "Previous", "Previous"),
                     key("pause" if song["playing"] else "play", "Play or pause", "PlayPause"), key("skip-forward", "Next", "Next"), gap=8)]
 
-    def sliders(self):
+    def sliders(self, volume, brightness):
         """Volume and brightness, for whichever of the two this device has."""
         rows = []
-        for name, value, change in (("Volume", data.volume(), "pactl set-sink-volume @DEFAULT_SINK@ {}%"), ("Brightness", data.brightness(), "brightnessctl -q -c backlight set {}%")):
+        for name, value, change in (("Volume", volume, "pactl set-sink-volume @DEFAULT_SINK@ {}%"), ("Brightness", brightness, "brightnessctl -q -c backlight set {}%")):
             if value is None:
                 continue
             scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0 if name == "Volume" else 5, 100, 1)  # never fully dark
@@ -1061,7 +1070,6 @@ class Shell(Gtk.Application):
         """The tablet was turned: lay everything out again for the new shape."""
         if self.shape() != self.laid_out:
             self.overview.finish()
-            self.overview.wall = None
             self.close_sheet()
             self.shots.clear()
             self.build()
