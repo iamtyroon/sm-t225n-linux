@@ -9,7 +9,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 from gi.repository import GLib, Gtk, Gtk4LayerShell as Layer
-from data import battery
+from battery import battery
 
 FACE_FILE = Path(GLib.get_user_state_dir()) / "idle-clock-face"
 DAY = dict(ink=(.95, .95, .93), hot=(.98, .66, .41), soft=(.65, .64, .62), low=(.23, .22, .21))

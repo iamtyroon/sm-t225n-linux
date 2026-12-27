@@ -48,7 +48,7 @@ Android replaced by postmarketOS with a light touch interface of our own, on a t
 | Bluetooth | Turns on. Pairing not tried; Bluetooth sound is not set up |
 | Speakers | Sound plays without errors, but nobody has confirmed hearing it |
 | Accelerometer | Works. Which way is up was tested only with made-up values |
-| Battery percentage | Estimated from the voltage; the driver only says -1 |
+| Battery percentage | Counted by the chip and corrected with the voltage; the driver only says -1. A few percent off at most in simulation |
 | Sleep | Works, and the Power button wakes it. Battery life is not measured |
 | Video | 30 frames a second in the browser, up to 1080p on the whole screen |
 | Graphics chip | Works in an [experiment](gpu/README.md), not used: the processor already reaches 60 frames a second |

@@ -2,6 +2,17 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-27: A battery percentage that doesn't wander
+
+- It showed 49 % and then 51 %. The percentage was guessed from the voltage at that moment, which jumps with every change in
+  load: 56 to 60 % within 30 seconds on the tablet. The guessed voltage curve also read up to 5 % too high.
+- The driver does have a working charge counter (`mtk-gauge/coulomb_get`, 0.1 mAh steps), and the device tree holds the battery's
+  own table: 5064 mAh, with the voltage at each level. `shell/battery.py` counts with the first and corrects slowly with the second.
+  The number only rises after charge went in, and only falls after charge went out.
+- `scripts/test-battery.py` plays hours of use: never the wrong way, 2 % off on average and 6 % at most, against 13 % for voltage alone.
+- "Charging" also means a computer's USB port. That gave 0.2 to 0.6 A with the screen on, so the number rises slowly.
+- Not tested: a whole charge or discharge on the tablet, and the last few percent before it turns off.
+
 ## 2026-12-27: Video without gaps, and lighter pages
 
 Test videos of 30 pictures a second in the browser, upright, how many of them were missing on the screen:

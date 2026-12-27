@@ -2,39 +2,11 @@
 import os, re, sqlite3, subprocess
 from pathlib import Path
 from gi.repository import Gio, GLib
+from battery import battery
 
 HOME = Path.home()
 KOMIKKU = HOME / ".var/app/info.febvre.Komikku/data"
 MPRIS = "org.mpris.MediaPlayer2"
-
-
-# Resting voltage of a 4.38 V lithium cell -> percent full
-CHARGE = [(3.40, 0), (3.60, 5), (3.68, 10), (3.74, 20), (3.77, 30), (3.80, 40), (3.86, 50), (3.93, 60), (4.01, 70), (4.11, 80), (4.22, 90), (4.33, 100)]
-
-
-def _from_voltage(volts):
-    if volts <= CHARGE[0][0]:
-        return 0
-    for (v1, p1), (v2, p2) in zip(CHARGE, CHARGE[1:]):
-        if volts < v2:
-            return round(p1 + (p2 - p1) * (volts - v1) / (v2 - v1))
-    return 100
-
-
-def battery():
-    """(percent, charging). This tablet's driver leaves the percentage to a program that only Android has and says -1,
-    so then it is estimated from the voltage."""
-    for d in Path("/sys/class/power_supply").glob("*"):
-        read = lambda name: int((d / name).read_text())
-        try:
-            level, charging = read("capacity"), (d / "status").read_text().strip() == "Charging"
-            if level < 0:
-                amps = read("current_now") / 1e6  # above zero while charging
-                level = _from_voltage(read("voltage_now") / 1e6 - amps * .15)
-            return level, charging
-        except (OSError, ValueError):
-            continue
-    return None
 
 
 def _output(command):
