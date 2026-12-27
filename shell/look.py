@@ -354,6 +354,20 @@ progressbar progress { background: @accent; }
 .qs label { font-weight: 500; }
 .qs.on { background: @accent; }
 .qs.on label { color: @onaccent; }
+.duo { padding: 0; }
+.duo .sw { min-width: 50px; border-radius: 33px; padding: 0 0 0 4px; }
+.duo .to { padding: 0 12px 0 0; border-radius: 33px; }
+.net { min-height: 62px; border-radius: 22px; background: @card; }
+.net .to { padding: 8px 18px; border-radius: 22px; }
+.net .pl { margin: 7px; }
+.net.on { background: @accent; }
+.net.on label { color: @onaccent; }
+.under-net { padding: 4px 4px 10px; }
+.warn { color: @orange; font-weight: 600; }
+switch { min-width: 56px; min-height: 32px; border-radius: 16px; background: @card; border: none; outline: none; }
+switch:checked { background: @accent; }
+switch > slider { min-width: 26px; min-height: 26px; margin: 3px; border-radius: 13px; background: @bright; border: none; box-shadow: none; }
+switch image { opacity: 0; }
 scale trough { min-height: 14px; border-radius: 7px; background: @card; }
 scale highlight { background: @accent; border-radius: 7px; }
 scale slider { min-width: 30px; min-height: 30px; border-radius: 15px; background: @bright; margin: -8px; }

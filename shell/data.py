@@ -76,6 +76,20 @@ def bluetooth_on():
     return _system("org.bluez", "/org/bluez/hci0", "org.bluez.Adapter1", "Powered")
 
 
+def connection(device):
+    """What a network device is connected to, or None."""
+    name, root = "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager"
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+    ask = lambda path, iface, method, *args: bus.call_sync(name, path, iface, method, GLib.Variant("(" + "s" * len(args) + ")", args), None, Gio.DBusCallFlags.NO_AUTO_START, 500).unpack()[0]
+    try:
+        active = ask(ask(root, name, "GetDeviceByIpIface", device), "org.freedesktop.DBus.Properties", "Get", name + ".Device", "ActiveConnection")
+        if active != "/" and ask(active, "org.freedesktop.DBus.Properties", "Get", name + ".Connection.Active", "State") == 2:
+            return ask(active, "org.freedesktop.DBus.Properties", "Get", name + ".Connection.Active", "Id")
+    except GLib.Error:
+        pass  # no such device, or the service isn't running
+    return None
+
+
 def online():
     return Gio.NetworkMonitor.get_default().get_network_available()
 

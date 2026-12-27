@@ -2,6 +2,19 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-27: Wi-Fi, Bluetooth and hotspot in quick settings
+
+- The tiles only switched the radios. The round part still does; the rest now opens a page (`radios.py`): choose a network, type its
+  password, disconnect or forget it; find, pair and connect Bluetooth devices; start a hotspot and change its name and password.
+- Hotspot: the driver only makes one on `swlan0`, its second name for the same radio, which we had told NetworkManager to ignore.
+  On `wlan0` it times out. The firewall of postmarketOS only knew `wlan*`, and our kernel can't share internet through nftables,
+  so `iptables-legacy` does that part. One radio means one channel: the hotspot takes that of the Wi-Fi.
+- A wrong Wi-Fi password is reported after 9 seconds. `nmcli` would ask again and again for 40.
+- The list first sorted itself by signal all the time, and a simulated tap landed on another network than the one aimed at. Rows
+  now stay where they are, and a network without a password needs a second tap.
+- Tested on the tablet: lists, wrong password, hotspot on and off, seen by a PC at 94 %. Not tested: a device using the hotspot,
+  the hotspot together with Wi-Fi, pairing with a real Bluetooth device.
+
 ## 2026-12-27: Apps open faster
 
 Seconds until the window is there, first start after login and later ones:

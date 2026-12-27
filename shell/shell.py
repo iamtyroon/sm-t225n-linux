@@ -19,6 +19,7 @@ from home import WIDGETS, Home
 from look import Look
 from motion import CLOSE, Slide
 from overview import AWAY, FLICK, Overview, picture, speed
+from radios import SHARE, WIFI, Radios
 from sway import Sway
 from widgets import box, button, clear, label
 
@@ -59,6 +60,7 @@ class Shell(Gtk.Application):
         super().__init__(application_id="io.github.tablet.Shell")
         self.space, self.windows, self.known, self.beside = "home", [], set(), False
         self.sheet = self.sheet_kind = None
+        self.radios = Radios(self)
         self.queued = 0
         self.closing = {}  # windows asked to close, and when
         self.used, self.shots, self.shooting = {}, {}, 0  # by window: when it was last in front, and a picture of it
@@ -93,6 +95,7 @@ class Shell(Gtk.Application):
         self.pull_nav()
         self.build()
         self.music.bus.signal_subscribe(OSK, "org.freedesktop.DBus.Properties", "PropertiesChanged", "/sm/puri/OSK0", None, Gio.DBusSignalFlags.NONE, self.keyboard_moved)
+        self.keys(False)  # it may still be up from before a restart
         Gdk.Display.get_default().get_monitors()[0].connect("notify::geometry", lambda *_: GLib.idle_add(lambda: self.resized() and False))
         self.installed = Gio.AppInfoMonitor.get()
         self.installed.connect("changed", self.apps_changed)
@@ -744,7 +747,7 @@ class Shell(Gtk.Application):
         if self.sheet_kind == "switcher":
             self.overview.back()
         elif self.sheet:
-            if self.sheet_kind in ("drawer", "search", "town") and self.typing:
+            if self.sheet_kind in ("drawer", "search", "town", "wifi", "hotspot") and self.typing:
                 self.keys(False)
             if self.sheet_kind == "opening" and not self.queued:
                 self.queued = GLib.timeout_add(30, self.refresh)
@@ -764,7 +767,7 @@ class Shell(Gtk.Application):
 
     def above_keys(self):
         """While the keyboard is up, the page ends above it."""
-        if self.sheet and self.sheet_kind != "quick":
+        if self.sheet and self.sheet_kind not in ("quick", "opening"):  # an app that opens has no page to move
             Layer.set_exclusive_zone(self.sheet, 0 if self.typing else -1)
             self.sheet.slide.top = -BAR if self.typing else 0
             self.sheet.slide.put(0)
@@ -900,25 +903,39 @@ class Shell(Gtk.Application):
         item = lambda icon, text, act, on=False: button(box(self.look.line(icon, 22, "onaccent" if on else "bright"), label(text, cut=True), gap=14), act, "qs on" if on else "qs", tip=text)
         wifi, blue = data.wifi_on(), data.bluetooth_on()
         by_key = {a.key: a for a in OURS}
+
+        def radio(icon, text, now, turn, more):
+            """The round part switches it, the rest opens its page."""
+            color = "onaccent" if now else "bright"
+            to = button(box(label(text, cut=True, grow=True), self.look.line("chevron-right", 18, color), gap=4), more, "to", tip=f"{text}: choose")
+            to.set_hexpand(True)
+            return box(button(self.look.line(icon, 22, color), turn, "sw", tip=f"{text}: on or off"), to, cls="qs duo on" if now else "qs duo")
         grid = Gtk.Grid(row_spacing=10, column_spacing=10, column_homogeneous=True)
         items = [item("clock", "Idle clock", self.idle), item("palette", "Themes", lambda: self.open(by_key["themes"])),
                  item("moon", "Night light", self.night_light, bool(self.night)), item("camera", "Screenshot", self.screenshot), item("settings", "Settings", lambda: self.open(by_key["settings"]))]
         if not os.environ.get("PREVIEW"):  # these would change the PC
-            items = [item("wifi" if wifi else "wifi-off", "Wi-Fi", lambda: self.switch(f"nmcli radio wifi {'off' if wifi else 'on'}"), wifi),
-                     item("bluetooth", "Bluetooth", lambda: self.switch(f"bluetoothctl power {'off' if blue else 'on'}"), blue), item("rotate-cw", "Auto-rotate", self.auto_turn, self.turns_itself()), *items,
+            shared = data.connection(SHARE) is not None
+            items = [radio("wifi" if wifi else "wifi-off", wifi and data.connection(WIFI) or "Wi-Fi", wifi, lambda: self.switch(f"nmcli radio wifi {'off' if wifi else 'on'}"), self.radios.wifi),
+                     radio("bluetooth", "Bluetooth", blue, lambda: self.switch(f"bluetoothctl power {'off' if blue else 'on'}"), self.radios.bluetooth),
+                     radio("radio-tower", "Hotspot", shared, self.radios.hotspot, self.radios.hotspot), item("rotate-cw", "Auto-rotate", self.auto_turn, self.turns_itself()), *items,
                      item("smartphone", "Turn", self.turn), item("timer", self.screen_off_text(), self.screen_off), item("lock", "Lock" if self.has_pin() else "Set a PIN", self.lock)]
         items.append(item("power", "Turn off", self.power))
         for i, w in enumerate(items):
             grid.attach(w, i % 3, i // 3, 1, 1)
         used, total, _ = data.memory([])
-        page = box(label(time.strftime("%A, %B ") + str(time.localtime().tm_mday), "big"), *self.playing(), *self.sliders(), grid, label(f"Memory: {used / 1024:.1f} of {total / 1024:.1f} GB used", "muted"), label("Cable: " + ("none" if self.cable.now is None else cable.ABOUT[self.cable.now][0]), "muted"), *([button("Change or remove the PIN", lambda: self.run_lock("lock.py", "set"), "btn quiet")] if self.has_pin() else []), vertical=True, gap=16, cls="panel")
+        page = box(label(time.strftime("%A, %B ") + str(time.localtime().tm_mday), "big"), *self.playing(), *self.sliders(), grid, label(f"Memory: {used / 1024:.1f} of {total / 1024:.1f} GB used", "muted"), label("Cable: " + ("none" if self.cable.now is None else cable.ABOUT[self.cable.now][0]), "muted"), *([button("Change or remove the PIN", lambda: self.run_lock("lock.py", "set"), "btn quiet")] if self.has_pin() else []), vertical=True, gap=16)
+        self.panel(page)
+        sheet = self.sheet
+        self.pull(sheet, -1, lambda: (lambda y: sheet.slide.put(min(0, y)), lambda ok: self.sheet is sheet and (self.close_sheet() if ok else sheet.slide.to(0))))
+
+    def panel(self, page, kind="quick", keys=False):
+        """Shows a page in the corner below the status bar. A tap beside it closes it."""
+        page.set_css_classes(["panel"])
         wide = min(PANEL, self.shape()[0] - 20)
         page.set_size_request(wide, -1)
         page.set_valign(Gtk.Align.START), page.set_halign(Gtk.Align.END)
         page.set_margin_top(BAR + 6), page.set_margin_end(10)
-        self.show(page, "quick", away=-page.measure(Gtk.Orientation.VERTICAL, wide)[1])
-        sheet = self.sheet
-        self.pull(sheet, -1, lambda: (lambda y: sheet.slide.put(min(0, y)), lambda ok: self.sheet is sheet and (self.close_sheet() if ok else sheet.slide.to(0))))
+        self.show(page, kind, keys=keys, away=-page.measure(Gtk.Orientation.VERTICAL, wide)[1])
         away = Gtk.GestureClick()
         away.connect("released", lambda _g, _n, x, y: self.sheet and (x < self.sheet.get_width() - wide - 10 or y > page.get_height() + BAR + 6) and self.close_sheet())
         self.sheet.add_controller(away)

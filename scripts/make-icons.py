@@ -8,7 +8,8 @@ NAMES = """globe music book-open brush calculator clock cloud-sun palette settin
 camera image play pause skip-back skip-forward search x columns-2 maximize minimize chevron-right chevron-left arrow-left
 wifi wifi-off battery-full moon keyboard check bluetooth sun lock timer rotate-cw smartphone power
 download trash-2 plus layout-grid pencil refresh-cw star mail calendar volume-2 external-link cloud cloud-rain cloud-snow cloud-fog
-cloud-lightning cloudy map-pin memory-stick sparkles package""".split()
+cloud-lightning cloudy map-pin memory-stick sparkles package
+radio-tower wifi-high wifi-low headphones laptop mouse gamepad-2 ellipsis""".split()
 folder = Path(sys.argv[1])
 shapes = {n: re.sub(r"\s+", " ", re.search(r"<svg.*?>(.*)</svg>", (folder / f"{n}.svg").read_text(encoding="utf-8"), re.S)[1]).strip() for n in NAMES}
 out = Path(__file__).resolve().parent.parent / "shell/assets/icons.json"

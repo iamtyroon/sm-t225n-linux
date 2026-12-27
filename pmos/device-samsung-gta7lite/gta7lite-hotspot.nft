@@ -1,0 +1,11 @@
+#!/usr/sbin/nft -f
+# The hotspot is on swlan0. The rules of postmarketOS only know wlan*.
+table inet filter {
+	chain input {
+		iifname "swlan*" udp dport { 53, 67 } accept comment "DNS and DHCP for the hotspot"
+		iifname "swlan*" tcp dport 53 accept comment "DNS for the hotspot"
+	}
+	chain forward {
+		iifname "swlan*" accept comment "internet for the hotspot"
+	}
+}
