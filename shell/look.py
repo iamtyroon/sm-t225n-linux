@@ -96,6 +96,50 @@ class Look:
     def line(self, name, size=24, color="bright"):
         return self.image(self.drawn((name, size, color), size, size, lambda cr: symbol(cr, name, 0, 0, size, self.colors[color])), size)
 
+    def battery(self, level, charging, low):
+        """A battery filled as far as the real one, with the percentage in it. Green while charging, red when low."""
+        k, w, h = self.colors, 44, 18
+        color = k["green"] if charging else k["red"] if low else k["bright"]
+
+        def draw(cr):
+            def shape(x, y, ww, hh, r):
+                cr.new_path()
+                for cx, cy, a in ((x + ww - r, y + r, -.5), (x + ww - r, y + hh - r, 0), (x + r, y + hh - r, .5), (x + r, y + r, 1)):
+                    cr.arc(cx, cy, r, a * math.pi, (a + .5) * math.pi)
+                cr.close_path()
+            body = w - 5
+            shape(0, 0, body, h, 5.5)
+            cr.save()
+            cr.clip()
+            paint(cr, mix(k["darker"], color, .42))
+            cr.paint()
+            paint(cr, color)
+            cr.rectangle(0, 0, body * level / 100, h)
+            cr.fill()
+            cr.restore()
+            shape(body + 1.5, h * .3, 2.5, h * .4, 1.2)
+            paint(cr, color if level > 97 else mix(k["darker"], color, .42))
+            cr.fill()
+            under = color if level >= 40 else mix(k["darker"], color, .42)  # what the number is on
+            ink = "#ffffff" if themes.light(under) < .5 else "#000000"
+            cr.select_font_face("Adwaita Sans", 0, 1)
+            cr.set_font_size(12.5)
+            size = cr.text_extents(str(level))
+            bolt = 9 if charging else 0
+            x = (body - size.x_advance - bolt) / 2
+            cr.move_to(x, h / 2 + 4.5)
+            paint(cr, ink)
+            cr.show_text(str(level))
+            if charging:
+                x += size.x_advance + 1.5
+                for i, (px, py) in enumerate(((4.6, 0), (0, 5.6), (3.2, 5.6), (2.4, 10), (7, 4.2), (3.8, 4.2))):
+                    (cr.line_to if i else cr.move_to)(x + px, h / 2 - 5 + py)
+                cr.close_path()
+                cr.fill()
+        pic = Gtk.Picture(paintable=self.drawn(("battery", level, charging, low), w, h, draw), content_fit=Gtk.ContentFit.SCALE_DOWN, can_target=False, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        pic.update_property([Gtk.AccessibleProperty.LABEL], [f"Battery {level}%" + (", charging" if charging else "")])
+        return pic
+
     def wallpaper(self, w, h):
         """The wallpaper, cut to exactly this size so drawing it costs nothing later."""
         file = themes.wallpaper(self.name, self.theme)

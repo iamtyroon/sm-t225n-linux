@@ -2,6 +2,16 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-27: Cable pop-ups and a new battery
+
+- `cable.py` listens to the kernel's device events and says what a plugged-in cable can do: charger, computer with data, only
+  power, a USB device, or a loose plug. Quick settings shows it too. It takes no measurable processor time while waiting.
+- A pop-up tells when a computer logs in with SSH, and whether over USB or Wi-Fi.
+- Tested on the tablet: the SSH pop-up, and "no data" and "computer" by switching the tablet's USB data off for 9 seconds.
+  Not tested: a wall charger, a loose plug, USB devices.
+- Deep sleep and waking with the real Power button work: an hour with the screen off left 18 minutes of running time.
+- The load average of 25 means nothing here: 25 of Samsung's kernel threads wait in a state that Linux counts as busy.
+
 ## 2026-12-27: The power button
 
 - Pressing it turned the screen off at once, and holding it for 5 seconds turned the tablet off, in the dark. Someone who

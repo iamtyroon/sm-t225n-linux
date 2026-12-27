@@ -1,12 +1,13 @@
 #!/bin/bash
 # Update a tablet that already runs our system, over Wi-Fi. No buttons needed.
 # Usage: KEY=ssh key  PASSWORD_FILE=file  update-tablet.sh address [interface|kernel boot.img]
+#   PORT=2200 before it uses another SSH port, for example a tunnel over USB
 #   interface  send shell/ and restart it; open apps stay open (default)
 #   kernel     write a new boot.img, check it, and restart; press Power at the bootloader warning
 set -eu
 HOST=${1:?address of the tablet}
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-on() { ssh -i "$KEY" -o ConnectTimeout=10 "tablet@$HOST" "$@"; }
+on() { ssh -i "$KEY" ${PORT:+-p "$PORT"} -o ConnectTimeout=10 "tablet@$HOST" "$@"; }
 # runs a script as root; the password goes through the encrypted connection, not the command line
 root() { { cat "$PASSWORD_FILE"; echo; cat; } | on 'read -r p; cat >/tmp/update.sh; echo "$p" | sudo -S -p "" sh /tmp/update.sh; r=$?; rm -f /tmp/update.sh; exit $r'; }
 

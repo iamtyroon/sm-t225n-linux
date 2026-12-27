@@ -46,6 +46,10 @@ else
   gnome-keyring-daemon --unlock --components=secrets <"$key" >/dev/null
   pulseaudio -n -F /etc/pulse/speakers.pa --daemonize --exit-idle-time=-1
 fi
+# Tells the interface when a computer logs in, see "debugging" in shell.py.
+if [ -z "${PREVIEW:-}" ] && [ -d "$HOME/.ssh" ]; then
+  echo 'echo "$SSH_CONNECTION" >"/run/user/$(id -u)/debugging"' >"$HOME/.ssh/rc"
+fi
 export IDLE_CLOCK="$SHELL_DIR/idle-clock.py"
 # Restarts a program whenever it stops, until sway itself is gone.
 keep() { while swaymsg -t get_version >/dev/null 2>&1; do "$@"; echo "$1 stopped, starting it again"; sleep 1; done; }

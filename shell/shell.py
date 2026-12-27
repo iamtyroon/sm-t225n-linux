@@ -14,7 +14,7 @@ for name, version in dict(Gtk="4.0", Gdk="4.0", Gtk4LayerShell="1.0", Rsvg="2.0"
 import cairo
 from gi.repository import Gdk, GdkPixbuf, Gio, GioUnix, GLib, Gtk, Gtk4LayerShell as Layer
 
-import data, weather
+import cable, data, weather
 from home import WIDGETS, Home
 from look import Look
 from motion import CLOSE, Slide
@@ -26,6 +26,7 @@ EDGE = 16  # how far in from the side a Back swipe may start
 PANEL = 660  # quick settings
 SCREEN_OFF = [5, 10, 30, 0]  # minutes to choose from; 0 is never. session.sh reads the choice
 SCREEN_OFF_FILE = Path(GLib.get_user_config_dir()) / "tablet-screen-off"
+DEBUG_QUIET = 600  # seconds without a login before the next one is announced
 LOW, VERY_LOW, EMPTY = 15, 7, 2  # battery percent: warn, warn again, turn off before the power cuts out
 ROTATION = Path.home() / ".config/tablet-rotation"
 RECENT = Path(GLib.get_user_state_dir()) / "tablet-recent.json"
@@ -99,6 +100,10 @@ class Shell(Gtk.Application):
         power = Gio.SimpleAction.new("power", None)  # holding the power button calls this
         power.connect("activate", lambda *_: self.power())
         self.add_action(power)
+        self.cable = cable.Cable(self.cable_changed)
+        self.debugged, seen = -DEBUG_QUIET, Path(GLib.get_user_runtime_dir()) / "debugging"  # ~/.ssh/rc writes it, see session.sh
+        self.debug_file = Gio.File.new_for_path(str(seen)).monitor_file(Gio.FileMonitorFlags.NONE, None)
+        self.debug_file.connect("changed", lambda _m, _f, _o, what: what == Gio.FileMonitorEvent.CHANGES_DONE_HINT and self.debugging(seen))
         self.sway.do("workspace home")
         for w in (self.bar, self.nav, self.dock):
             w.present()
@@ -187,9 +192,23 @@ class Shell(Gtk.Application):
                     self.tell("Battery low", f"{level}% left. Plug the tablet in.", "critical")
                     break
 
-    def tell(self, title, text="", urgency="normal"):
+    def cable_changed(self, what):
+        self.draw_bar()
+        title, text = cable.ABOUT[what]
+        level = data.battery()
+        self.tell(title, f"{text} Battery at {level[0]}%.".strip() if level and what != "loose" else text, kind="cable")
+
+    def debugging(self, seen):
+        """A computer logged in to work on the tablet. Scripts do that many times in a row, so it is only said once."""
+        if time.monotonic() - self.debugged > DEBUG_QUIET:
+            usb = seen.read_text().startswith("172.16.42.")
+            self.tell("Debugging connected", f"A computer logged in to the tablet over {'the USB cable' if usb else 'Wi-Fi'}.", kind="debug")
+        self.debugged = time.monotonic()
+
+    def tell(self, title, text="", urgency="normal", kind=""):
+        """kind: a new one takes the place of the last one of the same kind."""
         try:
-            subprocess.Popen(["notify-send", "-a", "Tablet", "-u", urgency, title, text])
+            subprocess.Popen(["notify-send", "-a", "Tablet", "-u", urgency, *(["-h", f"string:x-canonical-private-synchronous:{kind}"] if kind else []), title, text])
         except OSError:
             print(title, text, file=sys.stderr)
 
@@ -620,8 +639,7 @@ class Shell(Gtk.Application):
         self.status.append(self.look.line("wifi" if data.online() else "wifi-off", 18))
         power = data.battery()
         if power:
-            icon = "battery-charging" if power[1] else "battery-low" if power[0] <= LOW else "battery-medium" if power[0] < 70 else "battery-full"
-            self.status.append(box(label(f"{power[0]}%"), self.look.line(icon, 22), gap=6))
+            self.status.append(self.look.battery(*power, power[0] <= LOW))
 
     def draw_dock(self):
         """Only the apps used last, the latest first. A dot means it is open."""
@@ -883,7 +901,7 @@ class Shell(Gtk.Application):
         for i, w in enumerate(items):
             grid.attach(w, i % 3, i // 3, 1, 1)
         used, total, _ = data.memory([])
-        page = box(label(time.strftime("%A, %B ") + str(time.localtime().tm_mday), "big"), *self.playing(), *self.sliders(), grid, label(f"Memory: {used / 1024:.1f} of {total / 1024:.1f} GB used", "muted"), *([button("Change or remove the PIN", lambda: self.run_lock("lock.py", "set"), "btn quiet")] if self.has_pin() else []), vertical=True, gap=16, cls="panel")
+        page = box(label(time.strftime("%A, %B ") + str(time.localtime().tm_mday), "big"), *self.playing(), *self.sliders(), grid, label(f"Memory: {used / 1024:.1f} of {total / 1024:.1f} GB used", "muted"), label("Cable: " + ("none" if self.cable.now is None else cable.ABOUT[self.cable.now][0]), "muted"), *([button("Change or remove the PIN", lambda: self.run_lock("lock.py", "set"), "btn quiet")] if self.has_pin() else []), vertical=True, gap=16, cls="panel")
         wide = min(PANEL, self.shape()[0] - 20)
         page.set_size_request(wide, -1)
         page.set_valign(Gtk.Align.START), page.set_halign(Gtk.Align.END)

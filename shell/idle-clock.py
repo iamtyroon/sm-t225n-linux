@@ -136,7 +136,7 @@ class Clock(Gtk.Application):
         text(cr, "Tap to wake, swipe for another clock", w / 2, h - 36, 16, c["soft"])
         power = battery()
         if power:
-            text(cr, f"{power[0]}%", w - 60, h - 36, 18, c["soft"])
+            text(cr, f"{'Charging, ' if power[1] else ''}{power[0]}%", w - (100 if power[1] else 60), h - 36, 18, c["soft"])
 
 
 Clock(application_id="io.github.tablet.IdleClock").run()

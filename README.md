@@ -47,7 +47,7 @@ Android replaced by postmarketOS with a light touch interface of our own, on a t
 | Speakers | Sound plays without errors, but nobody has confirmed hearing it |
 | Accelerometer | Works. Which way is up was tested only with made-up values |
 | Battery percentage | Estimated from the voltage; the driver only says -1 |
-| Sleep | Works when woken by a timer. Waking with the Power button and battery life are not measured |
+| Sleep | Works, and the Power button wakes it. Battery life is not measured |
 | Video | Right speed, but only about 17 to 22 frames a second at 480p |
 | Graphics chip | Not used. Everything is drawn by the processor |
 | Riff login and playback, T3 sign-in | Not tried on the tablet |
