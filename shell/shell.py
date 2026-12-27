@@ -18,7 +18,7 @@ import cable, data, weather
 from home import WIDGETS, Home
 from look import Look
 from motion import CLOSE, Slide
-from overview import AWAY, FLICK, SMALL, Overview, picture, speed
+from overview import AWAY, FLICK, Overview, picture, speed
 from sway import Sway
 from widgets import box, button, clear, label
 
@@ -167,6 +167,7 @@ class Shell(Gtk.Application):
 
     def restyle(self):
         self.look.use()
+        self.overview.wall = None
         self.close_sheet()
         self.build()
         self.draw_bar()
@@ -313,7 +314,7 @@ class Shell(Gtk.Application):
             try:
                 ok, raw, _ = p.communicate_finish(result)
                 if ok and p.get_successful() and not self.sheet and not self.leaving and space == self.space:  # else something came over it
-                    shot = picture(raw.get_data(), SMALL)
+                    shot = picture(raw.get_data())
                     for x in here:
                         self.shots[x["id"]] = shot
             except (GLib.Error, ValueError):
@@ -545,6 +546,7 @@ class Shell(Gtk.Application):
             hand["run"] = run = object()
             if self.space != "home" and not self.sheet:
                 self.grab(lambda: ready(run))
+                GLib.idle_add(lambda: cards.prepare() and False)
                 GLib.timeout_add(260, lambda: ready(run) and False)
             else:
                 hand["ready"] = True
@@ -916,7 +918,7 @@ class Shell(Gtk.Application):
         page.set_margin_top(BAR + 6), page.set_margin_end(10)
         self.show(page, "quick", away=-page.measure(Gtk.Orientation.VERTICAL, wide)[1])
         sheet = self.sheet
-        self.pull(page, -1, lambda: (lambda y: sheet.slide.put(min(0, y)), lambda ok: self.sheet is sheet and (self.close_sheet() if ok else sheet.slide.to(0))))
+        self.pull(sheet, -1, lambda: (lambda y: sheet.slide.put(min(0, y)), lambda ok: self.sheet is sheet and (self.close_sheet() if ok else sheet.slide.to(0))))
         away = Gtk.GestureClick()
         away.connect("released", lambda _g, _n, x, y: self.sheet and (x < self.sheet.get_width() - wide - 10 or y > page.get_height() + BAR + 6) and self.close_sheet())
         self.sheet.add_controller(away)
@@ -1042,6 +1044,7 @@ class Shell(Gtk.Application):
         """The tablet was turned: lay everything out again for the new shape."""
         if self.shape() != self.laid_out:
             self.overview.finish()
+            self.overview.wall = None
             self.close_sheet()
             self.shots.clear()
             self.build()

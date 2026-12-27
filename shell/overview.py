@@ -6,26 +6,26 @@ It is all drawn from small pictures in one go, without copies: that makes about 
 import cairo, math, time
 from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, Pango, PangoCairo, Gtk4LayerShell as Layer
 
-from look import paint, rgb
+from look import paint
 from widgets import box, button, label
 
-SMALL = .45  # the pictures of the apps, compared to the screen
 GAP, ROUND = 26, 26
 FLICK = 600  # pixels a second: faster is a flick
 AWAY = -1.3  # s when all cards are off the screen
 
 
-def picture(raw, small):
-    """A drawing surface from the output of grim (ppm), made smaller."""
+def picture(raw):
+    """A drawing surface from the output of grim (ppm), half as large."""
     head, size, _, rest = raw.split(b"\n", 3)
     w, h = map(int, size.split())
     if head != b"P6" or len(rest) < w * h * 3:
         raise ValueError("not a picture")
     pix = GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(rest), GdkPixbuf.Colorspace.RGB, False, 8, w, h, w * 3)
-    pix = pix.scale_simple(max(1, round(w * small)), max(1, round(h * small)), GdkPixbuf.InterpType.BILINEAR)
-    surface = cairo.ImageSurface(cairo.FORMAT_RGB24, pix.get_width(), pix.get_height())
+    surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, w // 2, h // 2)  # without alpha, growing it takes four times as long
     cr = cairo.Context(surface)
+    cr.scale(.5, .5)  # exactly half: then each new pixel is the average of four, and it is quick
     Gdk.cairo_set_source_pixbuf(cr, pix, 0, 0)
+    cr.get_source().set_filter(cairo.FILTER_BILINEAR)
     cr.paint()
     return surface
 
@@ -54,7 +54,21 @@ class Canvas(Gtk.Widget):
 class Overview:
     def __init__(self, shell, bar, nav):
         self.shell, self.bar, self.nav = shell, bar, nav
-        self.window, self.cards = None, []
+        self.window, self.cards, self.wall = None, [], None
+
+    def prepare(self):
+        """Gets the wallpaper ready while the picture of the app is being taken. That is 40 ms less to wait for."""
+        walls = self.shell.home.walls
+        if not self.wall and walls and walls[0]:
+            self.wall = surface_of(walls[0])
+            GLib.timeout_add_seconds(5, self.unprepare, self.wall)
+
+    def unprepare(self, wall):
+        if self.window:
+            return True
+        if self.wall is wall:
+            self.wall = None  # 4 MB
+        return False
 
     # ---------- open and close ----------
     def begin(self, z, s=None):
@@ -67,8 +81,8 @@ class Overview:
         self.see_through = self.home and z == 0  # home stays visible below the app that slides in
         self.cards = [Card(w, shell.app_of(w), i) for i, w in enumerate(self.order())]
         self.s = self.place() if s is None else s
-        wall = shell.home.walls[0] if shell.home.walls else None
-        self.wall = surface_of(wall) if wall else None
+        if not self.see_through:
+            self.prepare()
         self.canvas = Canvas(self.draw)
         self.tools = box(gap=10, center=True, cls="tools")
         self.tools.set_valign(Gtk.Align.END)
@@ -106,7 +120,7 @@ class Overview:
 
     def finish(self, wait=0):
         """Takes the cards away. wait: the app below still has to draw itself."""
-        window, self.window, self.cards, self.wall, self.stop = self.window, None, [], None, None
+        window, self.window, self.cards, self.stop = self.window, None, [], None
         if not window:
             return
         if self.shell.sheet is window:
@@ -147,6 +161,7 @@ class Overview:
     def settle(self):
         """Stays open as cards."""
         self.see_through = False
+        self.prepare()
         if not self.cards:
             return self.draw_soon()
         self.to(dict(z=1, s=min(max(0, round(self.s)), len(self.cards) - 1)), self.rest, 230)
@@ -362,7 +377,7 @@ class Overview:
             for x, y, cw, _, card in cards:
                 self.name(cr, x, y, cw, card, shown, colors)
         if not self.cards and self.z > .9:
-            self.words(cr, "No open apps", w / 2, h * .45, 20, 1, colors, True)
+            self.words(cr, "No open apps", w / 2, h * .45, 20, colors, True)
 
     def behind(self, cr, cards, w, h):
         """The wallpaper, only where it can be seen."""
@@ -392,6 +407,7 @@ class Overview:
         cr.set_source_surface(shot, 0, 0)
         cr.get_source().set_filter(cairo.FILTER_BILINEAR)
         cr.get_source().set_extend(cairo.EXTEND_PAD)
+        cr.set_operator(cairo.OPERATOR_SOURCE)
         cr.fill()
         cr.restore()
 
@@ -418,11 +434,18 @@ class Overview:
         return cache[key]
 
     def name(self, cr, x, y, cw, card, shown, colors):
-        cr.set_source_surface(self.icon(card, 32), x + 10, y - 44)
-        cr.paint_with_alpha(shown)
-        self.words(cr, card.app.name, x + 52, y - 28, 15, shown, colors, room=cw - 60)
+        """The icon and name above a card. Drawn once: writing text for every step takes too long."""
+        cache, key = self.shell.look.cache, ("name", card.app.key, card.app.name, cw // 100)
+        if key not in cache:
+            cache[key] = made = cairo.ImageSurface(cairo.FORMAT_ARGB32, max(60, cw), 36)
+            pen = cairo.Context(made)
+            pen.set_source_surface(self.icon(card, 32), 10, 2)
+            pen.paint()
+            self.words(pen, card.app.name, 52, 18, 15, colors, room=cw - 60)
+        cr.set_source_surface(cache[key], x, y - 46)
+        cr.paint() if shown == 1 else cr.paint_with_alpha(shown)
 
-    def words(self, cr, text, x, y, size, shown, colors, middle=False, room=0):
+    def words(self, cr, text, x, y, size, colors, middle=False, room=0):
         layout = PangoCairo.create_layout(cr)
         layout.set_font_description(Pango.FontDescription(f"Adwaita Sans Bold {size}px"))
         layout.set_text(text)
@@ -431,7 +454,7 @@ class Overview:
             layout.set_ellipsize(Pango.EllipsizeMode.END)
         wide, high = layout.get_pixel_size()
         for off, color in ((1, colors["darker"]), (0, colors["bright"])):  # a shadow, so it can be read on any wallpaper
-            cr.set_source_rgba(*(v / 255 for v in rgb(color)), shown)
+            paint(cr, color)
             cr.move_to(x - (wide / 2 if middle else 0) + off, y - high / 2 + off)
             PangoCairo.show_layout(cr, layout)
 

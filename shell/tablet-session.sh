@@ -3,6 +3,8 @@
 export SHELL_DIR=/usr/share/tablet-shell SHELL_OUTPUT_CONF=/usr/share/tablet-shell/tablet.conf
 # There is no working graphics acceleration, so everything is drawn by the processor.
 export WLR_RENDERER=pixman LIBGL_ALWAYS_SOFTWARE=1 GSK_RENDERER=cairo
+fast=/usr/lib/tablet-shell/all-cores.so # draws on all processor cores instead of one
+[ ! -e $fast ] || export LD_PRELOAD=$fast
 export QT_QUICK_BACKEND=software QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu # OpenGL without a graphics chip made the browser four times slower
 export XDG_CURRENT_DESKTOP=sway:GNOME XDG_SESSION_TYPE=wayland QT_QPA_PLATFORM=wayland QT_QPA_PLATFORMTHEME=kde QT_QUICK_CONTROLS_MOBILE=1
 # set before dbus starts, or Flatpak apps that it launches never open

@@ -25,7 +25,7 @@ Android replaced by postmarketOS with a light touch interface of our own, on a t
 - An App Store with the phone-friendly part of Flathub, about 430 apps built for this processor
 - App icons from four real icon packs, matched to each theme and drawn in its colors
 - A theme store: 23 themes included, about 250 more from the Omarchy community, or any Omarchy theme on GitHub
-- Slides that follow your finger at about 50 frames a second, without a graphics driver, sideways or upright
+- Animations that follow your finger at up to 60 frames a second, without a graphics driver: [one small library](pmos/postmarketos-ui-tablet/all-cores.c) lets everything draw on all eight processor cores
 - On-screen keyboard, PIN lock, night light, screenshots, idle clock
 - The display powers off and the tablet sleeps when the screen is off
 - Updates over Wi-Fi

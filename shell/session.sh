@@ -11,7 +11,7 @@ update-desktop-database "$HOME/.local/share/applications"
 # Rnote's pen strokes show as pink blocks with GTK's basic (cairo) drawing, unless flat-strokes.so corrects them.
 # OpenGL also works, but without a graphics chip it needs minutes to open on the tablet.
 fix=/usr/lib/tablet-shell/flat-strokes.so
-[ -e "$fix" ] && fix="LD_PRELOAD=$fix" || fix=GSK_RENDERER=gl
+[ -e "$fix" ] && fix="LD_PRELOAD=$fix${LD_PRELOAD:+:$LD_PRELOAD}" || fix=GSK_RENDERER=gl
 sed "s|^Exec=rnote|Exec=env $fix rnote|" /usr/share/applications/com.github.flxzt.rnote.desktop \
   >"$HOME/.local/share/applications/com.github.flxzt.rnote.desktop"
 # The file indexer. Nothing here searches with it, and it would read every file.
@@ -31,6 +31,14 @@ grep -qs servers-languages "$HOME/.var/app/info.febvre.Komikku/config/glib-2.0/s
 fix="$HOME/.var/app/info.febvre.Komikku/config/tablet-fix" # keeps Komikku from getting stuck, see komikku-fix.py
 mkdir -p "$fix" && cp "$SHELL_DIR/komikku-fix.py" "$fix/sitecustomize.py"
 flatpak override --user --env=PYTHONPATH="$fix" info.febvre.Komikku
+# Flatpak apps can't see system files, so each gets a copy of the library that draws on all processor cores
+fast=/usr/lib/tablet-shell/all-cores.so
+if [ -e $fast ]; then
+  for app in info.febvre.Komikku dev.diegovsky.Riff; do
+    to="$HOME/.var/app/$app/config/all-cores.so"
+    mkdir -p "${to%/*}" && { cmp -s $fast "$to" || cp $fast "$to"; } && flatpak override --user --env=LD_PRELOAD="$to" $app
+  done
+fi
 flatpak override --user --filesystem=xdg-config/gtk-4.0:ro # lets Riff and Komikku use the theme colors
 dbus-update-activation-environment WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR XDG_DATA_DIRS \
   LIBGL_ALWAYS_SOFTWARE GSK_RENDERER PULSE_SERVER QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME QT_QUICK_CONTROLS_MOBILE \

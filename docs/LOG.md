@@ -2,6 +2,20 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-27: 60 frames a second
+
+- Everything here is drawn by pixman (sway, and GTK through cairo), and pixman uses one core of eight. `all-cores.c` is loaded
+  before it and draws big things in strips on all cores. Per full screen: enlarging 7.3 to 1.3 ms, turning a quarter 19.4 to
+  4.8 ms, blending 8.4 to 4.4 ms. `scripts/test-all-cores.c` compares the results with pixman's own: identical.
+- It also keeps the memory of temporary pictures for two seconds. Getting 4 MB from the kernel and back cost 6 ms per frame.
+- Threads that draw ask the scheduler for 70 % speed (`sched_setattr` with a clamp), so a swipe doesn't start at 500 MHz.
+- Growing an `RGB24` picture onto an `ARGB32` one has no fast path in pixman: 33 instead of 7 ms. Same picture as `ARGB32`: fast.
+- On the screen, measured from picture to picture: 16 to 17 ms typical in every gesture, 25 to 49 before. Opening the cards
+  takes about 80 ms instead of 200. With the tablet sideways, the cards run at 53 to 58. Scrolling in Settings: about 50.
+- Failed first: the library looked pixman up when it was loaded, but Python loads pixman later, so the interface crashed.
+  The numbers from that run looked good and were worthless. Check that the program under test is still the same process.
+- `perf` was not at hand; a 30-line `SIGPROF` sampler and a wrapper that logs each pixman call found all of this.
+
 ## 2026-12-27: Apps shrink into cards
 
 - `overview.py` replaces the old list of open apps. The app shrinks under the finger into a card, with the older apps to its

@@ -22,12 +22,14 @@ depends="
 "
 _pmb_groups="audio input netdev plugdev seat video"
 install="$pkgname.post-install"
-source="shell.tar.gz tablet.desktop flat-strokes.c"
+source="shell.tar.gz tablet.desktop flat-strokes.c all-cores.c"
 builddir="$srcdir"
 options="!check pmb:default-openrc pmb:support-openrc"
 
 build() {
 	${CC:-gcc} $CFLAGS $LDFLAGS -shared -fPIC -o flat-strokes.so flat-strokes.c
+	# no C library in it: it is also loaded into Flatpak apps, which have another one
+	${CC:-gcc} $CFLAGS -O2 -U_FORTIFY_SOURCE -fno-stack-protector -mno-outline-atomics $LDFLAGS -shared -fPIC -nostdlib -o all-cores.so all-cores.c
 }
 
 package() {
@@ -35,6 +37,7 @@ package() {
 	cp -r "$srcdir"/shell "$pkgdir"/usr/share/tablet-shell
 	chmod +x "$pkgdir"/usr/share/tablet-shell/*.sh "$pkgdir"/usr/share/tablet-shell/idle-clock.py "$pkgdir"/usr/share/tablet-shell/lock.py
 	install -Dm755 "$srcdir"/flat-strokes.so "$pkgdir"/usr/lib/tablet-shell/flat-strokes.so
+	install -Dm755 "$srcdir"/all-cores.so "$pkgdir"/usr/lib/tablet-shell/all-cores.so
 	install -d "$pkgdir"/usr/bin
 	ln -s ../share/tablet-shell/tablet-session.sh "$pkgdir"/usr/bin/tablet-session
 	install -Dm644 "$srcdir"/tablet.desktop "$pkgdir"/usr/share/wayland-sessions/tablet.desktop
