@@ -168,7 +168,9 @@ PIN, anyone who holds the tablet can use the accounts on it.
 | Quick settings | Pull down from the top |
 | Change Home | Hold anywhere on it: add, move or remove apps and widgets, add pages |
 | More apps, themes | App Store and Themes, on Home |
-| Screen off and on | Power button. After a minute the tablet sleeps, and only that button wakes it |
+| Screen off and on | Tap the power button. After a minute the tablet sleeps, and only that button wakes it |
+| Turn off, restart | Hold the power button for a second |
+| Is it off or asleep? | Tap the power button and wait 3 seconds. Still dark: it is off. Hold the button until the logo shows, then press it once at the yellow warning |
 
 It stays awake while charging, playing sound, downloading or connected with SSH. **Alarms don't ring while it sleeps.**
 

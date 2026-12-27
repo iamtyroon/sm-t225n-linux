@@ -96,6 +96,9 @@ class Shell(Gtk.Application):
         restyle = Gio.SimpleAction.new("restyle", None)  # the theme store calls this
         restyle.connect("activate", lambda *_: self.restyle())
         self.add_action(restyle)
+        power = Gio.SimpleAction.new("power", None)  # holding the power button calls this
+        power.connect("activate", lambda *_: self.power())
+        self.add_action(power)
         self.sway.do("workspace home")
         for w in (self.bar, self.nav, self.dock):
             w.present()
@@ -1064,6 +1067,7 @@ class Shell(Gtk.Application):
 
     def power(self):
         ask = box(label("Turn off?", "big"), label("Open apps will close.", "muted"),
+                  label("To start it again, hold the power button until the logo shows. At the yellow warning, press it once more.", "muted small"),
                   box(button("Cancel", self.close_sheet, "btn quiet"), button("Restart", lambda: subprocess.Popen(os.environ.get("RESTART", "loginctl reboot"), shell=True), "btn"), button("Turn off", lambda: subprocess.Popen(os.environ.get("POWER_OFF", "loginctl poweroff"), shell=True), "btn"), gap=12, center=True), vertical=True, gap=18)
         ask.set_valign(Gtk.Align.CENTER)
         self.show(ask, "power", "dim")

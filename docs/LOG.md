@@ -2,6 +2,13 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-27: The power button
+
+- Pressing it turned the screen off at once, and holding it for 5 seconds turned the tablet off, in the dark. Someone who
+  took a sleeping tablet for one that was off, and held the button to start it, turned it off instead.
+- Now a tap turns the screen off or on when the button is let go. Holding it opens the power menu, and only that turns the
+  tablet off. A second press within 2 seconds of waking is ignored. Tested with stand-ins and in the preview.
+
 ## 2026-12-26: Real icon packs
 
 - The drawn tiles with line icons looked bad. The app icons now come from Papirus, WhiteSur, Colloid and MacTahoe. Every
