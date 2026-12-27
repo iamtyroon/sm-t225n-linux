@@ -2,6 +2,35 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-27: Video without gaps, and lighter pages
+
+Test videos of 30 pictures a second in the browser, upright, how many of them were missing on the screen:
+
+| | Before | Now |
+|---|---|---|
+| 480p, as wide as the screen | 14 % | none |
+| 720p, as wide as the screen | 22 % | none |
+| 480p, whole screen | 60 % (12 a second) | none |
+| 720p, whole screen | 63 % (11 a second) | none |
+| 1080p, whole screen | not measured | 1 % |
+
+- Decoding was never the problem, in H.264, VP9 or AV1. Enlarging the picture was: Skia does it with a list of steps for every eight pixels,
+  and Alpine's build of those is slow. `all-cores.c` now recognizes that one list, and does its work with vector instructions on all
+  cores. Still pictures compared with the old way: at most 1 of 255 different. 77 random changes of video, size and page: no crash.
+- 60 pictures a second are shown as 30.
+- Frosted glass (`backdrop-filter`) is off. A page with it over falling snow got 2 pictures a second, and 19 without it. The browser
+  no longer knows the word, so `@supports` tells pages the truth. How it looks: see-through instead of blurred.
+- The ad blocker of Angelfish was on, but had no lists: its question whether to download them had been dismissed. With them (9 MB on disk,
+  30 MB of memory), BBC News appears after 1.2 s instead of 2.5 with half the work, The Verge fetches 1.9 MB instead of 4.3, CNET is
+  usable after 3.7 s instead of 4.8. They are in `~/.local/share/KDE/angelfish/filterlists`, only on this tablet; a fresh installation asks.
+- A page that takes long although everything is there: one spent 9 seconds in a single script of its own, before it showed anything.
+  Other settings of the script engine, faster cores and more speed didn't help.
+- No use: `--disable-quic`, `--js-flags` (`--no-turbofan`, `--max-lazy`), `--load-extension` (not in this build).
+- Went wrong: the idle clock covered a page, which then isn't drawn, and the page seemed to need 24 s. And a second, hidden page of
+  Angelfish answered instead of the one on the screen.
+- These changes, too, only work with qt6-qtwebengine 6.140.0-r7, see below.
+- Not tested: YouTube and other real players, the tablet sideways, a video for longer than a minute.
+
 ## 2026-12-27: Smooth scrolling in the browser, and waking at once
 
 - After the Power button the light came on, but the screen stayed black for up to a minute. The panel forgets its picture when it is off,
