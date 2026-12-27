@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Keiyoushi</title>
+<!-- Shown by sources.sh until its server answers -->
+<style>
+  :root { color-scheme: light dark }
+  body { margin: 0; height: 100vh; display: grid; place-content: center; text-align: center; font: 26px sans-serif; background: light-dark(#f6f6f6, #121212); color: light-dark(#222, #ddd) }
+  i { display: inline-block; width: 12px; height: 12px; margin: 28px 7px; border-radius: 50%; background: currentColor; animation: wait 1.2s steps(4) infinite alternate }
+  i:nth-of-type(2) { animation-delay: .3s }
+  i:nth-of-type(3) { animation-delay: .6s }
+  @keyframes wait { from { opacity: .2 } }
+</style>
+<div>Starting Keiyoushi<br><i></i><i></i><i></i></div>
+<script>
+  const address = "http://127.0.0.1:4567/"
+  const ask = () => fetch(address, { mode: "no-cors" }).then(() => location.replace(address), () => setTimeout(ask, 300))
+  ask()
+</script>

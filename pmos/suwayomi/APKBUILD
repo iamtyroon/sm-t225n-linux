@@ -1,12 +1,12 @@
 maintainer="iamtyroon <105237183+iamtyroon@users.noreply.github.com>"
 pkgname=suwayomi
 pkgver=2.4.2373
-pkgrel=0
+pkgrel=1
 pkgdesc="Manga server that runs Mihon's extensions"
 url="https://github.com/Suwayomi/Suwayomi-Server"
 arch="noarch"
 license="MPL-2.0"
-depends="openjdk21-jre-headless"
+depends="openjdk25-jre-headless"
 source="https://github.com/Suwayomi/Suwayomi-Server/releases/download/v$pkgver/Suwayomi-Server-v$pkgver.jar"
 options="!check"
 

@@ -1,8 +1,8 @@
 """Loaded into Komikku by session.sh (as sitecustomize), for sites it can only read through a hidden browser page, like MangaFire.
 Komikku 51.8 loads the whole site again for every chapter, and waits for a page title that the site itself may overwrite. Then
 nothing opens or downloads any more until Komikku is restarted. This asks the page for its answer directly, keeps the page
-for the next chapter, tries again when it fails, and gives slow pictures more time."""
-import importlib.util, sys, threading, time
+for the next chapter, tries again when it fails, and gives slow pictures more time. It also makes Komikku open faster."""
+import gc, importlib.util, os, sys, threading, time, types
 
 TRY, KEEP = 60, 180  # seconds: for one try, and how long an unused page stays in memory
 one_at_a_time = threading.Lock()
@@ -131,4 +131,17 @@ class After:
         return spec
 
 
+def start_faster():
+    """Leaves out work that takes a second of every start."""
+    gc.set_threshold(50_000)  # nothing that is loaded at the start is garbage
+    os.environ.setdefault("PYTHON_KEYRING_BACKEND", "keyring.backends.SecretService.Keyring")  # else it tries all of them first
+    # natsort loads all of setuptools for this one class, to look at the version of something that isn't installed
+    fake = types.ModuleType("distutils"), types.ModuleType("distutils.version")
+    fake[1].StrictVersion = type("StrictVersion", (tuple,), {"__new__": lambda cls, text: tuple.__new__(cls, map(int, text.split(".")))})
+    fake[0].version = fake[1]
+    sys.modules.update({m.__name__: m for m in fake})
+
+
 sys.meta_path.insert(0, After)
+if sys.version_info >= (3, 12):  # older ones have a real distutils
+    start_faster()

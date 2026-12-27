@@ -2,7 +2,7 @@
 maintainer="iamtyroon <105237183+iamtyroon@users.noreply.github.com>"
 pkgname=postmarketos-ui-tablet
 pkgver=1
-pkgrel=7
+pkgrel=8
 pkgdesc="Light tablet interface on sway"
 url="https://github.com/iamtyroon/sm-t225n-linux"
 arch="aarch64"
@@ -17,10 +17,12 @@ depends="
 	seatd-openrc tinydm tinydm-openrc xdg-desktop-portal xdg-desktop-portal-gtk
 
 	adwaita-icon-theme angelfish breeze-icons font-noto font-noto-arabic font-noto-cjk gnome-backgrounds gnome-calculator
-	gnome-clocks gnome-console gnome-control-center gnome-text-editor gnome-weather mesa-dri-gallium mesa-egl mesa-gl
+	gnome-clocks gnome-console gnome-control-center gnome-settings-daemon gnome-shell-schemas gnome-text-editor gnome-weather mutter-schemas mesa-dri-gallium mesa-egl mesa-gl
 	nautilus plasma-integration rnote suwayomi
 "
+_unused="libEGL.so.1 libGL.so.1 libGLESv2.so.2 libsmbclient.so.0"
 _pmb_groups="audio input netdev plugdev seat video"
+makedepends="libsmbclient mesa-egl mesa-gl mesa-gles"
 install="$pkgname.post-install"
 source="shell.tar.gz tablet.desktop flat-strokes.c all-cores.c"
 builddir="$srcdir"
@@ -30,6 +32,14 @@ build() {
 	${CC:-gcc} $CFLAGS $LDFLAGS -shared -fPIC -o flat-strokes.so flat-strokes.c
 	# no C library in it: it is also loaded into Flatpak apps, which have another one
 	${CC:-gcc} $CFLAGS -O2 -U_FORTIFY_SOURCE -fno-stack-protector -mno-outline-atomics $LDFLAGS -shared -fPIC -nostdlib -o all-cores.so all-cores.c
+	# Stand-ins: the same functions as the real library, and all of them answer "no". See tablet-session.sh.
+	local lib
+	mkdir -p unused
+	for lib in $_unused; do
+		nm -D --defined-only /usr/lib/$lib | awk '$2 ~ /[TWi]/ { sub(/@.*/, "", $3); print $3 }' | sort -u |
+			sed 's/.*/void *&(void) { return 0; }/' >$lib.c
+		${CC:-gcc} $CFLAGS -fno-builtin -w $LDFLAGS -shared -fPIC -nostdlib -Wl,-soname,$lib -o unused/$lib -x c $lib.c
+	done
 }
 
 package() {
@@ -38,6 +48,7 @@ package() {
 	chmod +x "$pkgdir"/usr/share/tablet-shell/*.sh "$pkgdir"/usr/share/tablet-shell/idle-clock.py "$pkgdir"/usr/share/tablet-shell/lock.py
 	install -Dm755 "$srcdir"/flat-strokes.so "$pkgdir"/usr/lib/tablet-shell/flat-strokes.so
 	install -Dm755 "$srcdir"/all-cores.so "$pkgdir"/usr/lib/tablet-shell/all-cores.so
+	install -Dm755 -t "$pkgdir"/usr/lib/tablet-shell/unused "$srcdir"/unused/*
 	install -d "$pkgdir"/usr/bin
 	ln -s ../share/tablet-shell/tablet-session.sh "$pkgdir"/usr/bin/tablet-session
 	install -Dm644 "$srcdir"/tablet.desktop "$pkgdir"/usr/share/wayland-sessions/tablet.desktop

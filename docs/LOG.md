@@ -2,6 +2,34 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-27: Apps open faster
+
+Seconds until the window is there, first start after login and later ones:
+
+| App | First, before | First, now | Later, before | Later, now |
+|---|---|---|---|---|
+| Settings | 4.7 | 1.6 | 4.8 | 1.4 |
+| Manga (Komikku) | 10.9 | 7.6 | 7.6 | 6.8 |
+| Browser | 7.6 | 4.9 | 5.2 | 4.4 |
+| T3 | 3.6 | 2.5 | 3.4 | 2.4 |
+| Keiyoushi, window | 22 | not measured | 22 | 3 |
+| Keiyoushi, usable | 22 | not measured | 24 | 15 |
+
+- musl looks up every name in every linked library before a program starts. OpenGL (with all of LLVM) and Samba were linked to
+  Settings and never used: 3.4 of its 4.8 seconds. `/usr/lib/tablet-shell/unused` has empty libraries with the same names, and
+  the session puts them first. Flatpak apps don't see them. A program that really needs OpenGL has to unset `LD_LIBRARY_PATH`.
+- Suwayomi spends 8 seconds describing its own API at every start, on one core. Java 25 can keep what it learned in the first
+  start (`AOTCache`, 95 MB on disk): 19 to 15 s. The first start after an update takes 23 s and learns again after closing.
+  No difference: more memory, no web page check. Worse: the bigger compiler (18 s).
+- The window of Keiyoushi now opens together with the server and shows a waiting page. Before, the browser started after it.
+- Komikku loaded all of setuptools and tried every password store at each start; `komikku-fix.py` skips both. The rest is
+  spread over 3 seconds of Python modules and 2.5 seconds of building all its pages at once.
+- `read-ahead.sh` reads the files of the slowest apps after login, 6 seconds in the background. Linux drops them when it needs memory.
+- Found on the way: Settings closed when "Displays" was opened, since the first version. A settings schema was missing.
+  All its pages open now.
+- The idle clock came on during one measurement and made every app look ready at once. Pause `swayidle` before measuring.
+- Not tested: building the package with these libraries, and Suwayomi on Java 25 with extensions from the internet (the tablet was offline).
+
 ## 2026-12-27: The graphics chip draws
 
 - Samsung's PowerVR driver runs in this Linux, and a normal Linux program drew with the chip. See [gpu/](../gpu/README.md).
