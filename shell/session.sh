@@ -75,4 +75,5 @@ watch_idle() {
 keep watch_idle &
 [ -n "${PREVIEW:-}" ] || keep "$SHELL_DIR/rotate.sh" &
 [ -n "${PREVIEW:-}" ] || "$SHELL_DIR/read-ahead.sh" &
+[ -n "${PREVIEW:-}" ] || keep "$SHELL_DIR/speakers.sh" &
 keep env GDK_DEBUG=no-portals python3 "$SHELL_DIR/shell.py"

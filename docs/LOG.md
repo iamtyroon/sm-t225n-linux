@@ -2,6 +2,13 @@
 
 Newest first. Record failures too; they save the next person time.
 
+## 2026-12-27: Sound that went silent
+
+- No sound in the browser, though PulseAudio played it, nothing was muted and the amplifiers were on. Switching the speaker
+  path off and on brought it back. It was set up once at startup, before any sound; the tablet had slept ten times since.
+- `speakers.sh` now does that whenever the sound chip starts after a pause. Not known: whether sleep breaks it, or already the
+  chip's own power-down after 10 quiet seconds. This covers both.
+
 ## 2026-12-27: Wi-Fi, Bluetooth and hotspot in quick settings
 
 - The tiles only switched the radios. The round part still does; the rest now opens a page (`radios.py`): choose a network, type its
